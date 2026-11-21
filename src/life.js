@@ -4,7 +4,7 @@ export const phases = ['Morning', 'Afternoon', 'Evening', 'Night'];
 export const locations = {
   home: [3, 26], plaza: [0, 4], bakery: [7, 5.8], market: [-5, 23],
   pond: [-21, 39], tree: [-11, -80], cave: [-84, -37], tower: [72, -37],
-  garden: [5.8, 25], bench: [-12, -12], orchard: [-28, 2],
+  garden: [6.5, 23.5], bench: [-12, -12], orchard: [-28, 2],
 };
 
 export function createLife() {

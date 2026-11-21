@@ -31,7 +31,7 @@ Restoring the bakery opens a tiled shopfront and a courtyard with a bread counte
 
 The homes around the square have individual gardens. Mabel keeps books and flowers beneath a rose arch; Biscuit has a swing and games; Dot collects rainwater beside a birdbath; Pip grows potted herbs; Fennel displays stones beside a small collection room; and the shared sewing room has an outdoor worktable and clothesline. Worn paths lead through open gates. The well has separate stone courses, a rope, a crank, and a bucket. Flower beds, reading tables, and workstations gather around the existing square. A small bird visits Dot's garden, and a few cottage chimneys smoke after sunset. Reduced motion stops the cloth movement and chimney smoke and leaves the bird perched.
 
-Residents return to the outside of their own door at night, using the same walking routes through the gardens as the player.
+Houses are sized around the characters, with doorways about two units wide and over three units high. Doors swing open as someone approaches. Walk into a cottage or the bakery to reveal its furnished room; the outside shell fades and the camera moves closer. Walk back out to restore the exterior view. Your cottage's usual home activities work indoors. Residents return through their own doors at night, using the same walking routes as the player.
 
 The exploration camera finds a clear side view when a nearby house blocks its usual position, including the tight space between Pip's cottage and the bakery. Your chosen yaw and zoom resume as the view clears.
 
@@ -79,3 +79,5 @@ Run `npm test` with Edge or Chrome installed. Set `BROWSER_PATH` for a different
 To check a deployment that includes the same test hooks and features, set `WB_URL` to its base URL before running `npm test`. The [GitHub Pages site](https://hambonesoftware.github.io/willowbend/) is served from the repository.
 
 Run `npm run test:square` to check all six garden entrances against the actual collision map, walk through each gate, follow daytime and homeward routines, talk in the square, and reload saved progress on a touch viewport with reduced motion. Day, night, conversation, property, and phone screenshots are saved in `test-results/square/` and uploaded by the village-square CI job.
+
+Run `npm run test:houses` to measure all character models against every doorway, walk through all nine village buildings, check cutaways and exits, and enter your cottage with touch controls. House views are saved in `test-results/houses/` and uploaded by the houses CI job. Existing saves retain the same progress and inventory; the larger buildings use updated walking space, with Pip's cottage set farther back from the bakery.

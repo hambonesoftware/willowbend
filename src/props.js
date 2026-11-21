@@ -3,7 +3,9 @@ import { villageCottage, tiledRoof } from './storybook-architecture.js';
 // Scenery pieces. Each builder returns a Group placed on the terrain and, where it should block
 // walking, registers a solid circle.
 import * as THREE from 'three';
-import { mesh, hard, ball, box, cyl, cap, cone, torus, flat, at, hipRoof, textTex } from './gfx.js';
+import { mesh, hard, ball, box, cyl, cap, cone, torus, flat, at, hipRoof, textTex, bake } from './gfx.js';
+import { HOUSE_XZ, HOUSE_Y } from './house-size.js';
+import { visible } from './house-rooms.js';
 import { rand, rng, pick } from './util.js';
 import { height, addSolid } from './layout.js';
 
@@ -18,7 +20,7 @@ export const cottage = villageCottage;
 
 // A plot with a house going up: the village grows as you help build.
 export function frame(x, z, ry, sign = 'NEEDS: PLANKS', solid = true) {
-  const g = new THREE.Group(), w = 2.6, d = 2.0, h = 1.8, T = 0.028;
+  const g = new THREE.Group(), w = 3.2, d = 2.4, h = 2.1, T = 0.028;
   g.add(at(box(w + 0.4, 0.22, d + 0.4, STONE, 0.03, 0.06), 0, 0.11, 0));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(at(box(0.16, h, 0.16, storyMaterial(0xe0b06a, 'wood'), T, 0.03), sx * w / 2, 0.2 + h / 2, sz * d / 2));
   for (const sz of [-1, 1]) g.add(at(box(w + 0.3, 0.16, 0.16, storyMaterial(0xe0b06a, 'wood'), T, 0.03), 0, 0.2 + h, sz * d / 2));
@@ -33,8 +35,10 @@ export function frame(x, z, ry, sign = 'NEEDS: PLANKS', solid = true) {
   // a little sign: what it needs
   g.add(signboard(sign, 0.4, w / 2 + 0.9, 0.6));
   place(g, x, z, ry);
-  if (solid) addSolid(x, z, 1.9);
-  return g;
+  g.scale.set(HOUSE_XZ, HOUSE_Y, HOUSE_XZ);
+  const built = bake(g); built.userData.keep = true;
+  if (solid) { const collision = addSolid(x, z, 2.1); collision.enabled = () => visible(built); }
+  return built;
 }
 
 export function signboard(text, ry = 0, x = 0, z = 0) {
@@ -253,7 +257,7 @@ export function lamp(x, z) {
   pool.position.set(0, .14, 0);
   g.add(pool);
   place(g, x, z);
-  addSolid(x, z, 0.15);
+  g.userData.solid = addSolid(x, z, 0.15);
   return g;
 }
 export function bench(x, z, ry) {

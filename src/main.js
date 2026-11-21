@@ -13,6 +13,7 @@ import { buildWorld } from './world.js';
 import { makeKid, makeCat, makeBear, makeDuck, makeDog, makeFrog, animate } from './chibi.js';
 import { groundAt, hitSolid, walkable, zoneAt, height, WATER } from './layout.js';
 import { easeCamera } from './camera-clearance.js';
+import { roomPoint, visible } from './house-rooms.js';
 import { rand, clamp, lerp } from './util.js';
 import { projects, deposits, workbench, loadProgress, saveProgress, complete, contribute, remaining, plots, meadowBoard, neighborhood, plotProject, villageJobs, itemNames, moveItems } from './rebuild.js';
 
@@ -83,6 +84,7 @@ const POSE = {
 };
 const SPLASH_CAM = { pos: new THREE.Vector3(0, 3.6, 30.5), look: new THREE.Vector3(0, 2.2, 16) };
 const pl = { x: POSE.kid[0], z: POSE.kid[1], y: 0, ry: POSE.kid[2], vx: 0, vz: 0, speed: 0 };
+world.setActors({ player: pl, villagers: CAST });
 function setPose(c, x, z, ry) { c.root.position.set(x, groundAt(x, z), z); c.root.rotation.y = ry; }
 setPose(player, pl.x, pl.z, pl.ry);
 for (const v of CAST) { [v.x, v.z, v.ry] = POSE[v.name] ?? [...v.home, 0]; setPose(v.c, v.x, v.z, v.ry); }
@@ -138,7 +140,9 @@ function blendTalkView(position, target, dt) {
   target.lerp(talkLook, ease);
 }
 let cameraAvoidAngle = 0;
+let roomViewBlend = 0;
 function followPose(out, look, dt) {
+  roomViewBlend += ((world.inside ? 1 : 0) - roomViewBlend) * Math.min(1, dt * 8);
   const nearPlace = Math.min(
     Math.hypot(cam.x, cam.z) / 12,
     Math.hypot(cam.x + 5, cam.z - 23) / 8,
@@ -146,16 +150,18 @@ function followPose(out, look, dt) {
     done('bakery') ? Math.hypot(cam.x - 7, cam.z - 6) / 9 : Infinity,
   );
   const courtyard = Math.max(0, 1 - nearPlace);
-  const distance = cam.dist - Math.max(0, 12.5 - 10.8) * courtyard * Math.min(1, cam.dist / 12.5);
-  const h = Math.cos(cam.pitch) * distance;
+  const outsideDistance = cam.dist - Math.max(0, 12.5 - 10.8) * courtyard * Math.min(1, cam.dist / 12.5);
+  const distance = lerp(outsideDistance, Math.min(cam.dist, 9), roomViewBlend);
+  const pitch = lerp(cam.pitch, .78, roomViewBlend);
+  const h = Math.cos(pitch) * distance;
   // pulled back, aim a little ahead and up so the view opens onto what's in front
-  const ahead = Math.max(0, cam.dist - 12.5) + courtyard * 2.2;
+  const ahead = (Math.max(0, cam.dist - 12.5) + courtyard * 2.2) * (1 - roomViewBlend);
   look.set(cam.x - Math.sin(cam.yaw) * ahead * 0.6, cam.y + 1.3 + ahead * 0.3, cam.z - Math.cos(cam.yaw) * ahead * 0.6);
-  out.set(cam.x + Math.sin(cam.yaw) * h, cam.y + 1.3 + Math.sin(cam.pitch) * distance, cam.z + Math.cos(cam.yaw) * h);
+  out.set(cam.x + Math.sin(cam.yaw) * h, cam.y + 1.3 + Math.sin(pitch) * distance, cam.z + Math.cos(cam.yaw) * h);
   // never let the hills swallow the camera
   const g = height(out.x, out.z);
   if (out.y < g + 1.5) out.y = g + 1.5;
-  const safe = easeCamera({ x: cam.x, y: cam.y + 1.3, z: cam.z }, out, world.cameraBuildings, cameraAvoidAngle, dt);
+  const safe = easeCamera({ x: cam.x, y: cam.y + 1.3, z: cam.z }, out, world.clearBuildings(), cameraAvoidAngle, dt);
   cameraAvoidAngle = safe.angle;
   out.set(safe.position.x, safe.position.y, safe.position.z);
 }
@@ -1255,6 +1261,7 @@ const life = villageLife(progress, {
   whisper: (villager, words) => { unsolicited = { villager, words, until: time + 7 }; },
   button: plannerButton, focus: restoreGameFocus, release: endConversation, receipt: inventory.receipt,
   position: () => [pl.x, pl.z], near: (x, z, radius) => Math.hypot(pl.x - x, pl.z - z) < radius,
+  inside: () => world.inside?.name,
 });
 addEventListener('pagehide', () => saveProgress(progress));
 refreshProjects();
@@ -1391,12 +1398,24 @@ tick();
 if (TEST) {
   window.WB = {
     start,
+    characterSizes() {
+      return [{ name: 'You', make: makeKid }, ...CAST].map(v => {
+        const c = v.name === 'You' ? makeKid() : makeResident(v);
+        c.dailyWork?.prop.removeFromParent(); c.baking?.work.removeFromParent();
+        const bounds = new THREE.Box3().setFromObject(c.root), size = bounds.getSize(new THREE.Vector3());
+        return { name: v.name, width: size.x, height: size.y, depth: size.z };
+      });
+    },
     info: () => ({
       started, houseFinished: world.house.visible, progress: { inventory: { ...progress.inventory }, gathered: [...progress.gathered], built: structuredClone(progress.built), photos: Object.keys(progress.photos), plots: { ...progress.plots }, jobs: { ...progress.jobs }, opening: progress.opening, errands: { ...progress.errands } }, x: +pl.x.toFixed(2), z: +pl.z.toFixed(2), y: +pl.y.toFixed(2), speed: +pl.speed.toFixed(2), camDist: +cam.dist.toFixed(2), zone: lastZone, near: near?.name ?? null,
       life: structuredClone(progress.life), day: life.day, festivalActive: life.festival, speaking: speaking?.name ?? null, talkBlend: talkView.blend,
       cameraPosition: camera.position.toArray(), cameraQuaternion: camera.quaternion.toArray(),
       yaw: +cam.yaw.toFixed(3), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, stats: world.stats,
       district: world.district,
+      inside: world.inside?.name ?? null,
+      rooms: world.rooms.filter(room => visible(room.root)).map(room => ({ name: room.name, site: [room.x, room.z],
+        width: room.w * room.sx, depth: room.d * room.sx, doorWidth: room.opening * room.sx, doorHeight: room.openingHeight * room.sy,
+        entry: roomPoint(room, room.doorX, room.d / 2 + 1), rest: roomPoint(room, 0, -.35), angle: room.angle ?? 0, opacity: room.fade })),
       villagers: CAST.map(v => ({ name: v.name, x: +v.x.toFixed(2), z: +v.z.toFixed(2), state: v.state, activity: v.activity, carrying: v.c.baking?.work.visible ?? v.c.dailyWork?.prop.visible ?? false })),
     }),
     warp(x, z) {

@@ -9,7 +9,8 @@
     "test:inventory": "node test/inventory.mjs",
     "test:bakery": "node test/bakery.mjs",
     "test:art": "node test/village-art.mjs",
-    "test:square": "node test/square.mjs"
+    "test:square": "node test/square.mjs",
+    "test:houses": "node test/houses.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.49.1"

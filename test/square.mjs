@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { serve } from './serve.mjs';
 import { launchBrowser } from './browser.mjs';
 import { loadProgress, projects } from '../src/rebuild.js';
-import { homePoint, villageHomes } from '../src/village-homes.js';
+import { gardenPoint, villageHomes } from '../src/village-homes.js';
 import { DAY_SECONDS } from '../src/life.js';
 
 globalThis.localStorage = { getItem: () => null };
@@ -65,8 +65,8 @@ try {
   console.log('Garden access', JSON.stringify(access));
   for (const home of access) assert.ok(home.gate && home.entry && home.connected, home.name + ' has a reachable, open entrance');
   for (const home of villageHomes) {
-    assert.equal(await page.evaluate(([x, z]) => WB.walkable(x, z), homePoint(home, 3.5, -.9)), false, home.name + ' fence is tangible');
-    const gate = homePoint(home, 0, home.front);
+    assert.equal(await page.evaluate(([x, z]) => WB.walkable(x, z), gardenPoint(home, 3.5, -.9)), false, home.name + ' fence is tangible');
+    const gate = gardenPoint(home, 0, home.front);
     const moved = await page.evaluate(([x, z, hx, hz]) => {
       WB.warp(x, z); WB.lookAt(hx, hz); WB.sim(.45, ['KeyW']);
       const state = WB.info(); return Math.hypot(state.x - x, state.z - z);
@@ -94,11 +94,11 @@ try {
     const state = WB.info();
     return state.district.homes.filter(home => home.id !== 'sewing').map(home => {
       const villager = state.villagers.find(v => v.name === home.name);
-      return { name: home.name, distance: Math.hypot(villager.x - home.entry[0], villager.z - home.entry[1]) };
+      return { name: home.name, distance: Math.hypot(villager.x - home.rest[0], villager.z - home.rest[1]) };
     });
   });
   console.log('Homeward routes', JSON.stringify(returned));
-  for (const home of returned) assert.ok(home.distance < .4, home.name + ' reaches the doorstep at night');
+  for (const home of returned) assert.ok(home.distance < .4, home.name + ' reaches the room at night');
   await page.screenshot({ path: 'test-results/square/square-night.png' });
 
   const saved = await page.evaluate(() => localStorage.getItem('willowbend-rebuild-v1'));

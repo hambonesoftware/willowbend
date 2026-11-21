@@ -1,5 +1,5 @@
 import { bakeryStations } from './bakery-routines.js';
-import { homePoint, villageHomes } from './village-homes.js';
+import { homePoint, homeRest, villageHomes } from './village-homes.js';
 
 export const raceCourse = [[0, 24], [0, 29], [-3, 34], [-8, 37]];
 export const treasureSite = [-2, -29];
@@ -24,8 +24,8 @@ export function scheduledSpot(villager, phase, bakery, festival) {
   }
   if (phase === 'Night') {
     const home = villageHomes.find(home => home.name === villager.name);
-    if (home) return homePoint(home, 0, 2.35);
-    if (villager.name === 'Bruno') return homePoint({ site: villager.home }, 0, 2.35);
+    if (home) return homeRest(home);
+    if (villager.name === 'Bruno') return homeRest({ site: villager.home });
     return villager.home;
   }
   if (bakery && bakeryStations[villager.name] && ['Morning', 'Afternoon'].includes(phase)) {

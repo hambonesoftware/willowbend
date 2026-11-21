@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { at, ball, box, cyl, torus, textTex } from './gfx.js';
 import { artNoise, storyMaterial } from './art-materials.js';
-import { height, addSolid } from './layout.js';
+import { HOUSE_XZ, HOUSE_Y, houseWidth } from './house-size.js';
+import { finishRoom } from './house-rooms.js';
 
 const timber = storyMaterial(0x89684c, 'wood');
 const paleTimber = storyMaterial(0xbe9f73, 'wood');
@@ -36,16 +37,20 @@ export function tiledRoof(w, d, h, color, offset = .12, handmade = false) {
 }
 
 export function villageCottage(x, z, ry, { wall, roof, door, w = 2.8, h = 1.7, d = 2.4, solid = true, style, name }) {
+  w = houseWidth(w);
   const group = new THREE.Group();
   const wallColor = new THREE.Color(wall).lerp(new THREE.Color(0xdfcfad), .34);
   const plaster = storyMaterial(wallColor.getHex(), 'plaster');
   const paint = storyMaterial(new THREE.Color(door).lerp(new THREE.Color(0x8b927b), .25).getHex(), 'wood');
   const profiles = { keepsakes: [1.4, .2], play: [1.1, -.12], rain: [1.0, .1], herbs: [1.25, -.16], stones: [1.2, .2], sewing: [1.42, -.1], carpenter: [1.32, .12] };
   const [roofHeight, ridge] = profiles[style] ?? [1.15, .12];
-  const bodyHeight = h + .22, eave = bodyHeight + .2;
+  const bodyHeight = h + .4, eave = bodyHeight + .08;
   const front = d / 2 + .045;
-  group.add(at(box(w + .14, .32, d + .12, stone, 0, .08), 0, .16, 0),
-    at(box(w, bodyHeight, d, plaster, 0, .11), 0, .2 + bodyHeight / 2, 0));
+  group.add(at(box(w + .14, .09, d + .12, stone, 0, .03), 0, .045, 0));
+  for (const side of [-1, 1]) group.add(at(box(.12, bodyHeight, d, plaster, 0, .025), side * w / 2, .08 + bodyHeight / 2, 0),
+    at(box((w - 1.34) / 2, bodyHeight, .12, plaster, 0, .025), side * (w + 1.34) / 4, .08 + bodyHeight / 2, d / 2));
+  group.add(at(box(w, bodyHeight, .12, plaster, 0, .025), 0, .08 + bodyHeight / 2, -d / 2),
+    at(box(1.34, bodyHeight - 1.88, .12, plaster, 0, .015), 0, .08 + 1.88 + (bodyHeight - 1.88) / 2, d / 2));
   const shape = new THREE.Shape();
   shape.moveTo(-w / 2, 0);
   shape.lineTo(ridge, roofHeight);
@@ -85,15 +90,15 @@ export function villageCottage(x, z, ry, { wall, roof, door, w = 2.8, h = 1.7, d
       const material = storyMaterial(0x9eafa4, 'cloth'); material.side = THREE.DoubleSide;
       canopy = new THREE.Mesh(fabric, material); canopy.castShadow = true;
     } else canopy = tiledRoof(1.65, 1.08, .34, roof, .02, true);
-    group.add(at(canopy, 0, 2.13, front + .36));
+    group.add(at(canopy, 0, 2.28, front + .36));
     for (const side of [-1, 1]) {
-      group.add(at(box(.065, 1.94, .065, paleTimber, 0), side * .69, .97, front + .7));
-      beam([side * .69, 1.55, front + .7], [side * .39, 1.96, front + .7], .05);
+      group.add(at(box(.065, 2.10, .065, paleTimber, 0), side * .85, 1.05, front + .7));
+      beam([side * .85, 1.70, front + .7], [side * .55, 2.11, front + .7], .05);
     }
     const plaque = box(.82, .19, .045, timber, 0, .025);
-    group.add(at(plaque, 0, 1.78, front + .12));
+    group.add(at(plaque, 0, 2.03, front + .12));
     const label = new THREE.Mesh(new THREE.PlaneGeometry(.74, .15), new THREE.MeshBasicMaterial({ map: textTex(name ?? 'Willowbend', { size: 60, color: '#eadcbb' }), transparent: true, depthWrite: false }));
-    group.add(at(label, 0, 1.78, front + .147));
+    group.add(at(label, 0, 2.03, front + .147));
     if (style === 'stones') {
       // Fennel's low collection room changes the silhouette without taking space
       // from the front path. Its collider is part of the same authored structure.
@@ -102,20 +107,12 @@ export function villageCottage(x, z, ry, { wall, roof, door, w = 2.8, h = 1.7, d
       group.add(at(leanRoof, -w / 2 - .35, 1.42, -.15),
         at(box(.39, .42, .035, glass, 0, .025), -w / 2 - .32, .96, .55),
         at(box(.43, .045, .12, paleTimber, 0), -w / 2 - .32, .71, .6));
-      if (solid) {
-        const sx = -w / 2 - .32, sz = -.15;
-        addSolid(x + Math.cos(ry) * sx + Math.sin(ry) * sz, z - Math.sin(ry) * sx + Math.cos(ry) * sz, .52);
-      }
     }
     if (style === 'herbs') {
       const shade = box(.95, .055, 1.5, storyMaterial(0xb5bc96, 'cloth'), 0, .015); shade.rotation.z = -.16;
       group.add(at(shade, w / 2 + .36, 1.96, -.05));
       for (const side of [-1, 1]) {
         group.add(at(box(.055, 1.9, .055, paleTimber, 0), w / 2 + .76, .95, side * .65 - .05));
-        if (solid) {
-          const sx = w / 2 + .76, sz = side * .65 - .05;
-          addSolid(x + Math.cos(ry) * sx + Math.sin(ry) * sz, z - Math.sin(ry) * sx + Math.cos(ry) * sz, .065);
-        }
       }
       for (let i = 0; i < 4; i++) {
         const bunch = ball(.09, storyMaterial(0x8c9873, 'foliage'), 0, 8, 6); bunch.scale.y = 2;
@@ -128,7 +125,7 @@ export function villageCottage(x, z, ry, { wall, roof, door, w = 2.8, h = 1.7, d
   }
   // Open shutters and a deep sill keep a home readable from a moving camera.
   for (const side of [-1, 1]) {
-    const wx = side * w * .31, wy = .3 + bodyHeight * .56;
+    const wx = side * w * .36, wy = .3 + bodyHeight * .56;
     for (const edge of [-1, 1]) group.add(
       at(box(.07, .83, .11, timber, 0, .025), wx + edge * .29, wy, front + .015),
       at(box(.51, .08, .11, timber, 0, .025), wx, wy + edge * .375, front + .015));
@@ -164,10 +161,15 @@ export function villageCottage(x, z, ry, { wall, roof, door, w = 2.8, h = 1.7, d
     group.add(at(box(.06, .63, .53, glass, 0, .025), side * (w / 2 + .025), wy, 0),
       at(box(.09, .035, .55, paleTimber, 0), side * (w / 2 + .055), wy, 0));
   }
-  group.add(at(box(.65, 1.35, .10, timber, 0, .08), 0, .89, front),
-    at(box(.51, 1.18, .08, paint, 0, .075), 0, .88, front + .09),
-    at(ball(.04, 0xc9aa6b, 0, 10, 8), .16, .85, front + .16),
-    at(box(.83, .1, .4, stone, 0, .03), 0, .06, front + .22));
+  for (const side of [-1, 1]) group.add(at(box(.07, 1.95, .10, timber, 0, .025), side * .72, 1.04, front));
+  group.add(at(box(1.51, .08, .10, timber, 0, .025), 0, 2.0, front),
+    at(box(1.45, .07, .4, stone, 0, .02), 0, .055, front + .22));
+  const entryDoor = new THREE.Group(); entryDoor.userData.keep = true;
+  entryDoor.position.set(-.65, .10, front + .09);
+  entryDoor.add(at(box(1.30, 1.85, .07, paint, 0, .035), .65, .925, 0),
+    at(ball(.04, 0xc9aa6b, 0, 10, 8), 1.15, .85, .06));
+  for (const y of [.25, 1.25]) entryDoor.add(at(box(1.12, .025, .035, paleTimber, 0), .65, y, .045));
+  group.add(entryDoor);
   group.add(at(torus(.19, .035, paleTimber, 0), .12, eave + .46, front + .025));
   const attic = new THREE.Mesh(new THREE.CircleGeometry(.16, 20), glass);
   group.add(at(attic, .12, eave + .46, front + .022));
@@ -190,8 +192,5 @@ export function villageCottage(x, z, ry, { wall, roof, door, w = 2.8, h = 1.7, d
     group.add(at(cyl(.15, .11, .25, storyMaterial(0xb77e5b, 'plaster'), 0, 12), w / 2 + .12, .13, front));
     group.add(at(ball(.22, vine, 0, 10, 7), w / 2 + .12, .38, front));
   }
-  group.position.set(x, height(x, z), z);
-  group.rotation.y = ry;
-  if (solid) addSolid(x, z, Math.max(w, d) * .62);
-  return group;
+  return finishRoom(group, { x, z, yaw: ry, w, d, sx: HOUSE_XZ, sy: HOUSE_Y, door: entryDoor, name: name ?? 'Cottage', style });
 }

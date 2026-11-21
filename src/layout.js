@@ -62,7 +62,16 @@ export function onBridge(x, z) {
 // Ground height under a walker, counting the bridge deck.
 export function groundAt(x, z) {
   const h = height(x, z);
-  return onBridge(x, z) ? Math.max(h, bridgeDeck(x)) : h;
+  const ground = onBridge(x, z) ? Math.max(h, bridgeDeck(x)) : h;
+  const room = roomFloors.find(room => room.enabled() && insideRect(room, x, z));
+  return room ? Math.max(ground, room.y) : ground;
+}
+
+const roomFloors = [];
+export function addRoomFloor(room) { roomFloors.push(room); }
+function insideRect(rect, x, z) {
+  const c = Math.cos(rect.yaw), s = Math.sin(rect.yaw), dx = x - rect.x, dz = z - rect.z;
+  return Math.abs(c * dx - s * dz) <= rect.w && Math.abs(s * dx + c * dz) <= rect.d;
 }
 
 // Solid things the props register as they are placed: circles on the ground.
@@ -79,10 +88,22 @@ export function addSolid(x, z, r) {
   }
   return s;
 }
+export function addBoxSolid(x, z, w, d, yaw = 0, enabled = () => true) {
+  const solid = addSolid(x, z, Math.hypot(w, d));
+  Object.assign(solid, { w, d, yaw, enabled });
+  return solid;
+}
 export function hitSolid(x, z, r) {
   const list = grid.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL));
   if (list) for (const s of list) {
+    if (s.enabled && !s.enabled()) continue;
     const dx = x - s.x, dz = z - s.z, rr = r + s.r;
+    if (s.w !== undefined) {
+      const c = Math.cos(s.yaw), sn = Math.sin(s.yaw);
+      const lx = Math.max(0, Math.abs(c * dx - sn * dz) - s.w), lz = Math.max(0, Math.abs(sn * dx + c * dz) - s.d);
+      if (lx * lx + lz * lz < r * r) return s;
+      continue;
+    }
     if (dx * dx + dz * dz < rr * rr) return s;
   }
   return null;

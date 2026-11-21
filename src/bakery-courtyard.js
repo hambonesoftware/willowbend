@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { at, bake, ball, box, cap, cyl, flat, textTex, torus } from './gfx.js';
-import { addSolid, groundAt } from './layout.js';
+import { addSolid, groundAt, height } from './layout.js';
 import { fbm } from './util.js';
+import { finishRoom } from './house-rooms.js';
 
 // The courtyard uses its own palette and random stream so it cannot move existing world props.
 const colors = { plaster: 0xe8d4ad, wood: 0x89634b, trim: 0xbb9668, roof: 0x637e70, clay: 0xb76d51 };
@@ -81,8 +82,12 @@ export function bakeryCourtyard(scene) {
   const building = new THREE.Group();
   building.position.set(7, groundAt(7, 8.5), 8.5);
   building.rotation.y = Math.PI;
-  building.add(at(box(4.0, .35, 3, stone, 0, .12), 0, .18, 0),
-    at(box(3.8, 2.55, 2.8, plaster, 0, .17), 0, 1.5, 0));
+  building.add(at(box(4.0, .09, 3, stone, 0, .025), 0, .045, 0),
+    at(box(3.8, 2.55, .12, plaster, 0, .025), 0, 1.355, -1.4));
+  for (const side of [-1, 1]) building.add(at(box(.12, 2.55, 2.8, plaster, 0, .025), side * 1.9, 1.355, 0));
+  building.add(at(box(.145, 2.55, .12, plaster, 0, .015), -1.8275, 1.355, 1.4),
+    at(box(2.105, 2.55, .12, plaster, 0, .015), .8475, 1.355, 1.4),
+    at(box(1.55, .09, .12, plaster, 0, .015), -.98, 2.585, 1.4));
   // A lopsided gable gives the bakery an individual silhouette.
   const front = new THREE.Shape();
   front.moveTo(-1.9, 2.7);
@@ -115,10 +120,12 @@ export function bakeryCourtyard(scene) {
   }
   building.add(at(cap(.1, 3.65, wood, 0).rotateX(Math.PI / 2), .2, 4.25, 0));
   // Shopfront with a recessed door, a display window, and open wooden shutters.
-  building.add(at(box(.81, 1.83, .12, wood, 0, .08), -.98, 1.18, 1.44),
-    at(box(.58, 1.48, .13, trim, 0, .07), -.98, 1.13, 1.49));
-  const doorGlass = at(box(.37, .55, .06, glass, 0, .07), -.98, 1.5, 1.58);
-  building.add(doorGlass, at(ball(.045, 0xd6b66e, 0), -.77, 1.01, 1.59));
+  for (const side of [-1, 1]) building.add(at(box(.075, 2.58, .12, wood, 0, .025), -.98 + side * .82, 1.35, 1.44));
+  building.add(at(box(1.72, .09, .12, wood, 0, .02), -.98, 2.62, 1.44));
+  const shopDoor = new THREE.Group(); shopDoor.position.set(-1.735, .08, 1.49); shopDoor.userData.keep = true;
+  shopDoor.add(at(box(1.51, 2.46, .09, trim, 0, .04), .755, 1.23, 0));
+  const doorGlass = at(box(.82, .70, .06, glass, 0, .055), .755, 1.78, .07);
+  shopDoor.add(doorGlass, at(ball(.045, 0xd6b66e, 0), 1.34, 1.05, .09)); building.add(shopDoor);
   const windows = [doorGlass];
   building.add(at(box(1.74, 1.28, .16, wood, 0, .07), .66, 1.51, 1.43));
   const pane = at(box(1.49, 1.03, .065, glass, 0, .05), .66, 1.51, 1.54);
@@ -292,7 +299,8 @@ export function bakeryCourtyard(scene) {
     paving.rotation.y = i * .7;
     surroundings.add(at(paving, x, groundAt(x, z) + .15, z));
   }
-  const bakedBuilding = bake(building);
+  const bakedBuilding = finishRoom(building, { x: 7, z: 8.5, yaw: Math.PI, w: 3.8, d: 2.8, sx: 1.3, sy: 1.3,
+    door: shopDoor, doorX: -.98, opening: 1.55, openingHeight: 2.46, name: 'Willowbend bakery', style: 'bakery' });
   const bakedSurroundings = bake(surroundings);
   scene.add(bakedBuilding, bakedSurroundings);
   const steamMaterial = new THREE.MeshBasicMaterial({ color: 0xe6ddce, transparent: true, opacity: .12, depthWrite: false });
@@ -312,7 +320,6 @@ export function bakeryCourtyard(scene) {
   function sync(done) {
     open = done;
     if (open && !registered) {
-      addSolid(7, 8.5, 2.1);
       addSolid(9.6, 6.7, .65);
       addSolid(3.4, 5.2, .54);
       addSolid(11.7, 8.7, .35);
@@ -325,12 +332,16 @@ export function bakeryCourtyard(scene) {
     const dark = day.phase === 'Evening' || day.phase === 'Night';
     spill.intensity = open && dark ? 4 : 0;
     for (const window of windows) window.material = dark && open ? litGlass : glass;
+    for (const material of [glass, litGlass]) {
+      material.opacity = bakedBuilding.userData.room.fade;
+      material.transparent = material.opacity < .99; material.depthWrite = material.opacity >= .99;
+    }
     // Windows are kept live because their evening glow changes independently of the masonry.
     for (let i = 0; i < steam.length; i++) {
       const age = (t * .22 + i / steam.length) % 1;
       const puff = steam[i];
       puff.visible = open && day.phase !== 'Night' && !reducedMotion;
-      puff.position.set(8 + age * .35, groundAt(7, 8.5) + 4.5 + age * 1.4, 9.15 + age * .3);
+      puff.position.set(8.3 + age * .35, height(7, 8.5) + 5.85 + age * 1.4, 9.345 + age * .3);
       puff.scale.setScalar(.7 + age * 1.9);
     }
     canopy.rotation.z = reducedMotion ? 0 : Math.sin(t * 1.4) * .012;

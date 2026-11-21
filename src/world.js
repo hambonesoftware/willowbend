@@ -2,6 +2,8 @@ import { grainTexture, storyMaterial, updateArt } from './art-materials.js';
 import { villageScenery } from './village-scenery.js';
 import { squareGardens } from './square-gardens.js';
 import { villageHomes } from './village-homes.js';
+import { HOUSE_XZ, HOUSE_Y, houseWidth } from './house-size.js';
+import { rooms, roomFootprint, updateRooms } from './house-rooms.js';
 import { bakeryCourtyard } from './bakery-courtyard.js';
 // Builds the land, water, paths, sky and every piece of scenery, then bakes the static parts.
 import * as THREE from 'three';
@@ -225,7 +227,7 @@ export function buildWorld(scene) {
     const ry = toPlaza(x, z), fx = Math.sin(ry), fz = Math.cos(ry);
     add(P.bush(x - fz * 2.4 + fx * 1.2, z + fx * 2.4 + fz * 1.2, 0.8, 0x58b05c, pick(PETALS)));
   }
-  W.homes = { cat: [-10, -9], bunny: [11, 13], bear: [-17, -13], duck: [15, 3], dog: [8, -14], frog: [-11, 12] };
+  W.homes = { cat: [-10, -9], bunny: [13, 15], bear: [-17, -13], duck: [15, 3], dog: [8, -14], frog: [-11, 12] };
   const [houseX, houseZ] = W.homes.bear;
   const houseFacing = toPlaza(houseX, houseZ);
   const frame = P.frame(houseX, houseZ, houseFacing);
@@ -325,11 +327,10 @@ export function buildWorld(scene) {
       if (!builds.has(name)) {
         const [x, z] = plotProject(progress, name).site;
         const [wall, roof] = palette[name];
-        const frame = bake(P.frame(x, z, 0, 'FOUNDATION', false));
-        const finished = bake(P.cottage(x, z, 0, { wall, roof, door: 0xa25746, solid: false }));
+        const frame = bake(P.frame(x, z, 0, 'FOUNDATION', true));
+        const finished = bake(P.cottage(x, z, 0, { wall, roof, door: 0xa25746, name: neighborhood[name].title }));
         const sign = P.signboard(neighborhood[name].title.toUpperCase(), 0, x - 1.9, z + 1.5);
         scene.add(frame, finished, sign);
-        addSolid(x, z, 1.9);
         builds.set(name, { frame, finished });
       }
       const { frame, finished } = builds.get(name);
@@ -386,7 +387,7 @@ export function buildWorld(scene) {
       Math.hypot(x - G.x, z - G.z) > 9.5;
   };
   const inWoods = (x, z) => z < -30 && x < 24 && x > -62;
-  const sample = (n, fn) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = Math.sqrt(rng()) * (LIMIT + 14); fn(RING.x + Math.cos(a) * r, RING.z + Math.sin(a) * r); } };
+  const sample = (n, fn) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = Math.sqrt(rng()) * (LIMIT + 14), x = RING.x + Math.cos(a) * r, z = RING.z + Math.sin(a) * r; if (!roomFootprint(x, z)) fn(x, z); } };
 
   sample(5200, (x, z) => {
     const woods = inWoods(x, z), high = x < -54, meadow = x > 38, village = Math.hypot(x, z) < 26;
@@ -491,9 +492,9 @@ export function buildWorld(scene) {
     return [{ x, y, z, yaw, w: w / 2 + .05, d: d / 2 + .05, h: eave },
       { x, y: y + eave, z, yaw, w: w / 2 + .35, d: d / 2 + .35, h: top - eave }];
   };
-  W.cameraBuildings = [...villageHomes.flatMap(home => cameraEnvelope(...home.site, toPlaza(...home.site), home.w ?? 2.8, 2.4, 2.1, 3.8)),
-    ...cameraEnvelope(7, 8.5, Math.PI, 3.8, 2.8, 2.7, 4.5),
-    ...cameraEnvelope(-17, -13, toPlaza(-17, -13), 2.8, 2.4, 2.1, 3.7),
+  W.cameraBuildings = [...villageHomes.flatMap(home => cameraEnvelope(...home.site, toPlaza(...home.site), houseWidth(home.w) * HOUSE_XZ, 2.4 * HOUSE_XZ, 2.18 * HOUSE_Y, 3.8 * HOUSE_Y)),
+    ...cameraEnvelope(7, 8.5, Math.PI, 3.8 * 1.3, 2.8 * 1.3, 2.7 * 1.3, 4.5 * 1.3),
+    ...cameraEnvelope(-17, -13, toPlaza(-17, -13), houseWidth() * HOUSE_XZ, 2.4 * HOUSE_XZ, 2.18 * HOUSE_Y, 3.7 * HOUSE_Y),
     // The courtyard tree shares Pip's narrow approach; avoid its crown as well as the roof.
     { x: 11.7, y: groundAt(11.7, 8.7) + 1.7, z: 8.7, yaw: 0, w: 1.75, d: 1.6, h: 2.1 }];
   const bal = P.balloon();
@@ -508,7 +509,13 @@ export function buildWorld(scene) {
   const seasonFog = new THREE.Color();
   const dayColors = { Spring: SKY.fog, Summer: 0xe8e9cd, Autumn: 0xf4debe, Winter: 0xd9e8f7 };
   let lighting = '';
+  let actors = { player: null, villagers: [] };
+  W.setActors = value => { actors = value; };
+  W.rooms = rooms;
+  W.inside = null;
+  W.clearBuildings = () => W.inside ? W.cameraBuildings.filter(building => Math.hypot(building.x - W.inside.x, building.z - W.inside.z) > .1) : W.cameraBuildings;
   W.update = (dt, t, cam, day, racePoint, festival, reducedMotion) => {
+    W.inside = updateRooms(dt, actors.player, actors.villagers, day);
     updateArt(t, day, reducedMotion);
     waterClock.value = reducedMotion ? 0 : t * .45;
     villageDetails.update(t, day, reducedMotion);

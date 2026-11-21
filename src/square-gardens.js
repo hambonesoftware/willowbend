@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { at, bake, ball, box, cyl, torus } from './gfx.js';
 import { artNoise, lampPoolMaterial, storyMaterial } from './art-materials.js';
-import { addSolid, groundAt } from './layout.js';
-import { homeFacing, homePoint, villageHomes } from './village-homes.js';
+import { addSolid, groundAt, height } from './layout.js';
+import { homeFacing, homePoint, gardenPoint, homeEntry, homeRest, villageHomes } from './village-homes.js';
+import { YARD_SCALE, HOUSE_XZ, HOUSE_Y, houseWidth } from './house-size.js';
 
 const wood = storyMaterial(0x957855, 'wood'), dark = storyMaterial(0x695a46, 'wood');
 const trim = storyMaterial(0xc2aa80, 'wood'), stone = storyMaterial(0xa5a18c, 'masonry');
@@ -162,7 +163,7 @@ function fence(group, home, a, b) {
   for (let i = 0; i <= n; i++) {
     const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n;
     group.add(at(box(.08, .68 + i % 3 * .035, .08, trim, 0, .012), x, .34, z));
-    addSolid(...homePoint(home, x, z), .09);
+    addSolid(...gardenPoint(home, x, z), .09 * YARD_SCALE);
   }
   for (const y of [.23, .49]) beam(group, [a[0], y, a[1]], [b[0], y, b[1]], .06);
 }
@@ -178,16 +179,17 @@ function groundPatch(home) {
     const i = (y * 256 + x) * 4;
     const grass = [128, 142, 93], earth = [181, 157, 118];
     for (let c = 0; c < 3; c++) image.data[i + c] = grass[c] * (1 - wear) + earth[c] * wear + (n - .5) * 14;
-    image.data[i + 3] = Math.max(0, Math.min(1, border / .9 + (n - .5) * .15)) * 225;
+    const underHouse = Math.abs(px * YARD_SCALE) < houseWidth(home.w) * HOUSE_XZ / 2 + .1 && Math.abs(pz * YARD_SCALE) < 1.9;
+    image.data[i + 3] = underHouse ? 0 : Math.max(0, Math.min(1, border / .9 + (n - .5) * .15)) * 225;
   }
   pen.putImageData(image, 0, 0);
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
   const geometry = new THREE.PlaneGeometry(width, front - back, 24, 24); geometry.rotateX(-Math.PI / 2);
   const vertices = geometry.attributes.position;
   for (let i = 0; i < vertices.count; i++) {
-    const [x, z] = homePoint(home, vertices.getX(i), vertices.getZ(i) + (front + back) / 2);
+    const [x, z] = gardenPoint(home, vertices.getX(i), vertices.getZ(i) + (front + back) / 2);
     // The canvas top is the rear of the plot; PlaneGeometry's rotated UVs match that axis.
-    vertices.setXYZ(i, x, groundAt(x, z) + .15, z);
+    vertices.setXYZ(i, x, height(x, z) + .15, z);
   }
   geometry.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 1, transparent: true, depthWrite: false });
@@ -231,11 +233,12 @@ function trail(points) {
 
 function garden(home, decor, scene, motion) {
   const group = new THREE.Group(), front = home.front;
-  group.position.set(home.site[0], groundAt(...home.site), home.site[1]); group.rotation.y = homeFacing(home);
-  scene.add(groundPatch(home), trail(home.trail));
+  group.position.set(home.site[0], height(...home.site), home.site[1]); group.rotation.y = homeFacing(home);
+  group.scale.set(YARD_SCALE, 1, YARD_SCALE);
+  scene.add(groundPatch(home), trail([gardenPoint(home, 0, home.front), ...home.trail.slice(1)]));
   // These boundaries are deliberately open at the front and at the back corners.
   fence(group, home, [-3.5, -.9], [-3.5, ['play', 'stones'].includes(home.style) ? 1.1 : front - .5]);
-  fence(group, home, [3.5, -.9], [3.5, home.style === 'stones' ? .3 : home.style === 'play' ? front - 1.35 : front - .5]);
+  fence(group, home, [3.5, -.9], [3.5, home.style === 'stones' ? .3 : home.style === 'play' ? front - 2.55 : front - .5]);
   if (['keepsakes', 'sewing'].includes(home.style)) {
     fence(group, home, [-3.5, front - .5], [-1.15, front - .5]);
     fence(group, home, [1.15, front - .5], [3.5, front - .5]);
@@ -375,7 +378,7 @@ function garden(home, decor, scene, motion) {
     stones: [[-2.45, -2, .65], [2.5, -2.2, .55]],
     sewing: [[-2.45, 1.7, .65], [-2.45, 2.6, .3], [2.4, -2.1, .35]],
   };
-  for (const [x, z, r] of furniture[home.style]) addSolid(...homePoint(home, x, z), r);
+  for (const [x, z, r] of furniture[home.style]) addSolid(...gardenPoint(home, x, z), r * YARD_SCALE);
   decor.add(group);
 }
 
@@ -437,10 +440,10 @@ export function squareGardens(scene) {
   const baked = bake(decor, 24); scene.add(baked);
   const smokeMaterial = new THREE.MeshBasicMaterial({ color: 0xe2d9c6, transparent: true, opacity: .16, depthWrite: false });
   const hearths = villageHomes.filter(home => ['mabel', 'pip', 'fennel'].includes(home.id)).flatMap((home, index) => {
-    const [x, z] = homePoint(home, (home.w ?? 2.8) * .28, -.25);
+    const [x, z] = homePoint(home, houseWidth(home.w) * .28 * HOUSE_XZ, -.25 * HOUSE_XZ);
     return Array.from({ length: 3 }, (_, puff) => {
       const mesh = ball(.12, smokeMaterial, 0, 8, 6); mesh.castShadow = false; mesh.receiveShadow = false; scene.add(mesh);
-      return { mesh, x, z, y: groundAt(...home.site) + 3.25, phase: index * .27 + puff / 3 };
+      return { mesh, x, z, y: height(...home.site) + 3.28 * HOUSE_Y, phase: index * .27 + puff / 3 };
     });
   });
   const bird = new THREE.Group(), birdBody = storyMaterial(0x9b8b74), birdWing = storyMaterial(0x776c5b);
@@ -451,10 +454,10 @@ export function squareGardens(scene) {
     bird.add(at(wing, side * .068, .01, -.01)); return { wing, side };
   });
   const dot = villageHomes.find(home => home.id === 'dot');
-  const perchA = homePoint(dot, -2.5, -2.1), perchB = homePoint(dot, 2.2, -1.7);
+  const perchA = gardenPoint(dot, -2.5, -2.1), perchB = gardenPoint(dot, 2.2, -1.7);
   scene.add(bird);
   const report = { homes: villageHomes.map(home => ({ id: home.id, style: home.style, name: home.name,
-    entry: homePoint(home, 0, 2.35), gate: homePoint(home, 0, home.front), trail: home.trail })),
+    entry: homeEntry(home), rest: homeRest(home), gate: gardenPoint(home, 0, home.front), trail: home.trail })),
     meshes: baked.userData.stats.meshes, movingCloths: motion.cloths.length };
   return { report, update(time, day, reducedMotion) {
     for (const { cloth, phase } of motion.cloths) cloth.rotation.x = reducedMotion ? 0 : Math.sin(time * 1.6 + phase) * (day.weather === 'Breezy' ? .10 : .035);
@@ -469,7 +472,7 @@ export function squareGardens(scene) {
     const fraction = Math.max(0, (clock % 10 - 6) / 4), from = backwards ? perchB : perchA, to = backwards ? perchA : perchB;
     const yFrom = backwards ? 1.05 : .83, yTo = backwards ? .83 : 1.05;
     bird.position.set(from[0] + (to[0] - from[0]) * fraction,
-      groundAt(...dot.site) + yFrom + (yTo - yFrom) * fraction + Math.sin(fraction * Math.PI) * 1.6,
+      height(...dot.site) + yFrom + (yTo - yFrom) * fraction + Math.sin(fraction * Math.PI) * 1.6,
       from[1] + (to[1] - from[1]) * fraction);
     bird.rotation.y = Math.atan2(to[0] - from[0], to[1] - from[1]);
     for (const { wing, side } of wings) wing.rotation.z = fraction ? Math.sin(time * 16) * .9 * side : 0;
