@@ -38,6 +38,8 @@ try {
     return WB.info();
   });
   assert.ok(bridgeCrossing.x > 14 && Math.abs(bridgeCrossing.z + 8.4) < .1, 'Biscuit’s fence leaves the established bridge approach open');
+  const northCrossing = await page.evaluate(() => { WB.warp(8.2, -9.2); WB.lookAt(8.2, -20); WB.sim(1.3, ['KeyD', 'ShiftLeft']); return WB.info(); });
+  assert.ok(northCrossing.x > 14, 'the bridge approach has room on both sides of the path');
 
   // Search the actual collision map, including new fences, old houses, furniture,
   // and the restored bakery. Data-only tests would miss a sealed garden entrance.
