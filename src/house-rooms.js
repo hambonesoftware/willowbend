@@ -79,11 +79,11 @@ export function finishRoom(group, { x, z, yaw, w, d, sx, sy, door, doorX = 0, op
     for (let i = 0; i < 4; i++) shelf.add(at(box(.07, .26, .15, storyMaterial(i % 2 ? 0xa58a79 : 0x8e9f86, 'cloth'), 0, .01), -.19 + i * .12, .78, 0));
     interior.add(at(shelf, w * .28, 0, -d * .34)); solid(w * .28, -d * .34, .33, .17);
   }
-  root.add(bake(interior, 100));
+  const furnishing = bake(interior, 100); furnishing.visible = false; root.add(furnishing);
   const light = new THREE.PointLight(0xffd5a0, 5, 7, 2); light.position.set(x, height(x, z) + 3.2, z); light.visible = false; root.add(light);
   // The room floor and the outside threshold meet with a small, walkable step.
   addRoomFloor({ x, z, yaw, w: w / 2 * sx, d: d / 2 * sx, y: height(x, z) + .09 * sy, enabled });
-  const room = { root, x, z, yaw, w, d, sx, sy, door, doorX, opening, openingHeight, name, fade: 1, light,
+  const room = { root, x, z, yaw, w, d, sx, sy, door, doorX, opening, openingHeight, name, fade: 1, light, furnishing,
     exterior: [...materials.values()], doorBase: door?.quaternion.clone() };
   rooms.push(room); root.userData.room = room;
   return root;
@@ -99,6 +99,7 @@ export function updateRooms(dt, player, villagers, day) {
     room.light.visible = entered;
     const target = entered ? .10 : 1;
     room.fade += (target - room.fade) * Math.min(1, dt * 12);
+    room.furnishing.visible = entered || room.fade < .99;
     for (const material of room.exterior) {
       const base = material.userData.roomBase;
       material.opacity = base.opacity * room.fade; material.transparent = base.transparent || room.fade < .99; material.depthWrite = base.depthWrite && room.fade >= .99;

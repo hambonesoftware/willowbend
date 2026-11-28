@@ -44,7 +44,13 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png
 async function holdUntil(page, key, predicate, target) {
   await page.keyboard.down(key);
   try {
-    await page.waitForFunction(predicate, target, { timeout: 75000 });
+    // Keep native keyboard input and the actual movement/collision code, while
+    // advancing the existing test clock independently of software WebGL speed.
+    for (let elapsed = 0; elapsed < 35; elapsed += .4) {
+      await page.evaluate(() => WB.sim(.4));
+      if (await page.evaluate(predicate, target)) return;
+    }
+    throw new Error('Keyboard route did not reach its target after 35 game seconds');
   } finally {
     await page.keyboard.up(key);
   }

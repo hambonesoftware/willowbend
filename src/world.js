@@ -252,7 +252,7 @@ export function buildWorld(scene) {
   scene.add(bench, benchSign);
   add(P.noticeBoard(-4.4, 9, P.facing(-4.4, 9, 0, 9)));
   for (const a of [0.785, 2.356, 3.927, 5.498]) {
-    const [x, z] = a === .785 ? [4.2, 8.1] : [Math.cos(a) * 7.4, Math.sin(a) * 7.4];
+    const [x, z] = a === .785 ? [4.2, 8.1] : a === 3.927 ? [-4.8, -6.3] : [Math.cos(a) * 7.4, Math.sin(a) * 7.4];
     add(P.lamp(x, z));
   }
   add(P.bench(3.9, -3.9, toPlaza(3.9, -3.9)));
