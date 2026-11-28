@@ -83,11 +83,11 @@ export function bakeryCourtyard(scene) {
   building.position.set(7, groundAt(7, 8.5), 8.5);
   building.rotation.y = Math.PI;
   building.add(at(box(4.0, .09, 3, stone, 0, .025), 0, .045, 0),
-    at(box(3.8, 2.55, .12, plaster, 0, .025), 0, 1.355, -1.4));
-  for (const side of [-1, 1]) building.add(at(box(.12, 2.55, 2.8, plaster, 0, .025), side * 1.9, 1.355, 0));
-  building.add(at(box(.145, 2.55, .12, plaster, 0, .015), -1.8275, 1.355, 1.4),
-    at(box(2.105, 2.55, .12, plaster, 0, .015), .8475, 1.355, 1.4),
-    at(box(1.55, .09, .12, plaster, 0, .015), -.98, 2.585, 1.4));
+    at(box(3.8, 2.55, .12, plaster, 0, .025), 0, 1.355, -1.34));
+  for (const side of [-1, 1]) building.add(at(box(.12, 2.55, 2.8, plaster, 0, .025), side * 1.84, 1.355, 0));
+  building.add(at(box(.145, 2.55, .12, plaster, 0, .015), -1.8275, 1.355, 1.34),
+    at(box(2.105, 2.55, .12, plaster, 0, .015), .8475, 1.355, 1.34),
+    at(box(1.55, .09, .12, plaster, 0, .015), -.98, 2.585, 1.34));
   // A lopsided gable gives the bakery an individual silhouette.
   const front = new THREE.Shape();
   front.moveTo(-1.9, 2.7);

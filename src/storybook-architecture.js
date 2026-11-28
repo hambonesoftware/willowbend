@@ -47,10 +47,10 @@ export function villageCottage(x, z, ry, { wall, roof, door, w = 2.8, h = 1.7, d
   const bodyHeight = h + .4, eave = bodyHeight + .08;
   const front = d / 2 + .045;
   group.add(at(box(w + .14, .09, d + .12, stone, 0, .03), 0, .045, 0));
-  for (const side of [-1, 1]) group.add(at(box(.12, bodyHeight, d, plaster, 0, .025), side * w / 2, .08 + bodyHeight / 2, 0),
-    at(box((w - 1.34) / 2, bodyHeight, .12, plaster, 0, .025), side * (w + 1.34) / 4, .08 + bodyHeight / 2, d / 2));
-  group.add(at(box(w, bodyHeight, .12, plaster, 0, .025), 0, .08 + bodyHeight / 2, -d / 2),
-    at(box(1.34, bodyHeight - 1.88, .12, plaster, 0, .015), 0, .08 + 1.88 + (bodyHeight - 1.88) / 2, d / 2));
+  for (const side of [-1, 1]) group.add(at(box(.12, bodyHeight, d, plaster, 0, .025), side * (w / 2 - .06), .08 + bodyHeight / 2, 0),
+    at(box((w - 1.34) / 2, bodyHeight, .12, plaster, 0, .025), side * (w + 1.34) / 4, .08 + bodyHeight / 2, d / 2 - .06));
+  group.add(at(box(w, bodyHeight, .12, plaster, 0, .025), 0, .08 + bodyHeight / 2, -d / 2 + .06),
+    at(box(1.34, bodyHeight - 1.88, .12, plaster, 0, .015), 0, .08 + 1.88 + (bodyHeight - 1.88) / 2, d / 2 - .06));
   const shape = new THREE.Shape();
   shape.moveTo(-w / 2, 0);
   shape.lineTo(ridge, roofHeight);
