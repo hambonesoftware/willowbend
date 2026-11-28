@@ -487,13 +487,13 @@ export function buildWorld(scene) {
   const villageDetails = villageScenery(scene);
   const gardens = squareGardens(scene);
   W.district = gardens.report;
-  const cameraEnvelope = (x, z, yaw, w, d, eave, top) => {
+  const cameraEnvelope = (x, z, yaw, w, d, eave, top, roofMargin = .85) => {
     const y = groundAt(x, z);
     return [{ x, y, z, yaw, w: w / 2 + .05, d: d / 2 + .05, h: eave },
-      { x, y: y + eave, z, yaw, w: w / 2 + .35, d: d / 2 + .35, h: top - eave }];
+      { x, y: y + eave, z, yaw, w: w / 2 + roofMargin, d: d / 2 + roofMargin, h: top - eave }];
   };
   W.cameraBuildings = [...villageHomes.flatMap(home => cameraEnvelope(...home.site, toPlaza(...home.site), houseWidth(home.w) * HOUSE_XZ, 2.4 * HOUSE_XZ, 2.18 * HOUSE_Y, 3.8 * HOUSE_Y)),
-    ...cameraEnvelope(7, 8.5, Math.PI, 3.8 * 1.3, 2.8 * 1.3, 2.7 * 1.3, 4.5 * 1.3),
+    ...cameraEnvelope(7, 8.5, Math.PI, 3.8 * 1.3, 2.8 * 1.3, 2.7 * 1.3, 4.5 * 1.3, .95),
     ...cameraEnvelope(-17, -13, toPlaza(-17, -13), houseWidth() * HOUSE_XZ, 2.4 * HOUSE_XZ, 2.18 * HOUSE_Y, 3.7 * HOUSE_Y),
     // The courtyard tree shares Pip's narrow approach; avoid its crown as well as the roof.
     { x: 11.7, y: groundAt(11.7, 8.7) + 1.7, z: 8.7, yaw: 0, w: 1.75, d: 1.6, h: 2.1 }];
