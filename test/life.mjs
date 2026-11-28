@@ -1,5 +1,7 @@
 import { villagerRoutine } from '../src/villager-routines.js';
 import { buildingHit, clearCamera, easeCamera } from '../src/camera-clearance.js';
+import { bakerPath } from '../src/bakery-paths.js';
+import { addBoxSolid, walkable } from '../src/layout.js';
 import { bakeryRoutine, bakeryStations } from '../src/bakery-routines.js';
 import assert from 'node:assert/strict';
 import { advanceDay, calendar, chapter, createLife, DAY_SECONDS, friendship, letters, remember } from '../src/life.js';
@@ -26,6 +28,12 @@ for (let frame = 0; frame < 30; frame++) {
 assert.notEqual(easedAngle, 0, 'camera moves to a clear side view');
 assert.equal(easedPosition.y, cameraDesired.y, 'camera regains its full height after clearing the obstruction');
 assert.ok(Math.abs(Math.hypot(easedPosition.x, easedPosition.z) - 8) < .001, 'camera regains its full boom length');
+const angledWall = addBoxSolid(0, 0, .06, 2, Math.PI / 4);
+const besideWall = { x: -.36, z: .36 };
+assert.ok(walkable(besideWall.x, besideWall.z, .42));
+const firstStep = bakerPath(besideWall, [0, 3.2]);
+assert.ok(walkable(...firstStep, .44), 'a villager beside an angled house starts on a reachable path cell');
+angledWall.enabled = () => false;
 
 const life = createLife();
 assert.match(chapter(life, () => false)[0], /^I ·/);

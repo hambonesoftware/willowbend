@@ -8,7 +8,27 @@ function route(start, target) {
   const [tx, tz] = target;
   const key = (x, z) => x + ',' + z;
   const clear = (x, z) => walkable(tx + x * step, tz + z * step, .44);
-  const sx = Math.round((start[0] - tx) / step), sz = Math.round((start[1] - tz) / step);
+  let sx = Math.round((start[0] - tx) / step), sz = Math.round((start[1] - tz) / step);
+  // Rounding beside an angled wall can put the first grid cell inside the wall.
+  // Start from a clear cell that can actually be reached from the actor's feet.
+  const reachable = (x, z) => {
+    const px = tx + x * step, pz = tz + z * step, distance = Math.hypot(px - start[0], pz - start[1]);
+    for (let t = 0; t <= distance; t += .1) {
+      const f = distance ? t / distance : 0;
+      if (!walkable(start[0] + (px - start[0]) * f, start[1] + (pz - start[1]) * f, .42)) return false;
+    }
+    return true;
+  };
+  if (!clear(sx, sz) || !reachable(sx, sz)) {
+    const candidates = [];
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+      const x = sx + dx, z = sz + dz;
+      if (clear(x, z) && reachable(x, z)) candidates.push({ x, z, distance: Math.hypot(tx + x * step - start[0], tz + z * step - start[1]) });
+    }
+    candidates.sort((a, b) => a.distance - b.distance);
+    if (!candidates.length) return [];
+    ({ x: sx, z: sz } = candidates[0]);
+  }
   const first = { x: sx, z: sz, cost: 0, estimate: Math.hypot(sx, sz), previous: null };
   const frontier = [first], seen = new Map([[key(sx, sz), first]]);
   for (let attempts = 0; frontier.length && attempts < 2600; attempts++) {
@@ -38,12 +58,17 @@ function route(start, target) {
 export function bakerPath(villager, destination) {
   // Nighttime house destinations are handled by the existing village schedule.
   if (!walkable(...destination, .44)) return destination;
-  const journey = villager.bakeryJourney;
+  let journey = villager.bakeryJourney;
+  if (journey) {
+    journey.stalled = journey.lastStep === journey.next ? (journey.stalled ?? 0) + 1 : 0;
+    journey.lastStep = journey.next;
+    if (journey.stalled > 90 && Math.hypot(villager.x - destination[0], villager.z - destination[1]) > .3) journey = null;
+  }
   if (!journey || Math.hypot(journey.target[0] - destination[0], journey.target[1] - destination[1]) > .1) {
     villager.bakeryJourney = { target: [...destination], points: route([villager.x, villager.z], destination), next: 0 };
   }
   const current = villager.bakeryJourney;
   while (current.next < current.points.length - 1 &&
-    Math.hypot(villager.x - current.points[current.next][0], villager.z - current.points[current.next][1]) < .38) current.next++;
+    Math.hypot(villager.x - current.points[current.next][0], villager.z - current.points[current.next][1]) < .16) current.next++;
   return current.points[current.next] ?? destination;
 }

@@ -97,6 +97,7 @@ try {
       return { name: home.name, distance: Math.hypot(villager.x - home.rest[0], villager.z - home.rest[1]) };
     });
   });
+  console.log('Night residents', JSON.stringify(await page.evaluate(() => WB.info().villagers)));
   console.log('Homeward routes', JSON.stringify(returned));
   for (const home of returned) assert.ok(home.distance < .4, home.name + ' reaches the room at night');
   await page.screenshot({ path: 'test-results/square/square-night.png' });
