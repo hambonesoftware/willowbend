@@ -2,8 +2,13 @@ import * as THREE from 'three';
 import { at, bake, box, cyl, ball } from './gfx.js';
 import { storyMaterial } from './art-materials.js';
 import { addBoxSolid, addRoomFloor, height } from './layout.js';
+import { locations } from './life.js';
+import { HOUSE_XZ, houseWidth } from './house-size.js';
 
 export const rooms = [];
+// This cottage is built after the landscape pass, so reserve its interior before
+// scattering trees and grass as well as after the visible house is registered.
+const playerPlot = { x: locations.home[0] + 3, z: locations.home[1] + 2, yaw: -2.2, sx: HOUSE_XZ, w: houseWidth(), d: 2.4 };
 export function visible(object) {
   for (let node = object; node; node = node.parent) if (!node.visible) return false;
   return true;
@@ -17,7 +22,8 @@ export function roomContains(room, actor) {
   return visible(room.root) && Math.abs(x) < room.w / 2 - .07 && Math.abs(z) < room.d / 2 - .07;
 }
 export function roomFootprint(x, z) {
-  return rooms.some(room => { const [lx, lz] = roomLocal(room, x, z); return Math.abs(lx) < room.w / 2 + .2 && Math.abs(lz) < room.d / 2 + .2; });
+  const inside = room => { const [lx, lz] = roomLocal(room, x, z); return Math.abs(lx) < room.w / 2 + .2 && Math.abs(lz) < room.d / 2 + .2; };
+  return inside(playerPlot) || rooms.some(inside);
 }
 export function roomPoint(room, x, z) {
   const c = Math.cos(room.yaw), s = Math.sin(room.yaw);

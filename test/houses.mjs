@@ -10,13 +10,14 @@ Object.assign(save.life, { arrival: 'welcome', repair: 'old', batch: true });
 for (const name of ['cottage', 'bakery']) save.built[name] = { ...projects[name].needs };
 save.inventory.apples = 3;
 const server = await serve(); let browser, page;
+const url = (process.env.WB_URL ?? 'http://127.0.0.1:' + server.address().port).replace(/\/$/, '') + '/?test';
 try {
   browser = await launchBrowser(); page = await browser.newPage({viewport:{width:1280,height:820}});
   page.setDefaultTimeout(60000);
   await page.addInitScript(save => localStorage.setItem('willowbend-rebuild-v1',JSON.stringify(save)), save);
   const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text());}});
   await mkdir('test-results/houses',{recursive:true});
-  await page.goto('http://127.0.0.1:'+server.address().port+'/?test'); await page.waitForFunction(()=>window.READY);
+  await page.goto(url); await page.waitForFunction(()=>window.READY);
   await page.keyboard.press('Enter');await page.waitForFunction(()=>WB.info().started && getComputedStyle(document.getElementById('splash')).opacity==='0');
   const sizes=await page.evaluate(()=>WB.characterSizes());
   const maxHeight=Math.max(...sizes.map(s=>s.height)), maxWidth=Math.max(...sizes.map(s=>s.width));
@@ -44,7 +45,7 @@ try {
   await phone.addInitScript(data=>localStorage.setItem('willowbend-rebuild-v1',data),persisted);
   phone.on('pageerror',e=>errors.push(e.message));
   await page.close();page=phone;
-  await page.goto('http://127.0.0.1:'+server.address().port+'/?test');await page.waitForFunction(()=>window.READY);
+  await page.goto(url);await page.waitForFunction(()=>window.READY);
   await page.locator('#splash').tap();await page.waitForFunction(()=>WB.info().started && getComputedStyle(document.getElementById('splash')).opacity==='0');
   const home=await page.evaluate(()=>WB.info().rooms.find(room=>room.name==='Your cottage'));
   await page.evaluate(home=>{WB.warp(...home.entry);WB.lookAt(...home.rest);WB.zoom(14);WB.sim(.5);},home);
