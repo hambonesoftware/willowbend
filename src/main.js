@@ -1214,7 +1214,7 @@ function updateChatter(dt) {
         'I’ll follow the bridge road and see for myself.',
       ]];
       if (key === 'Clover/Pip' && done('bakery') && progress.life.batch) {
-        const recipe = progress.life.recipe.toLowerCase();
+        const recipe = (progress.life.recipe ?? 'apple buns').toLowerCase();
         topics.unshift(initiator.name === 'Pip' ?
           ['I made another tray of ' + recipe + '. Can you tell which ones I burnt?', 'Obviously. I saved those for us.', 'Come by the counter. There’s plenty left.'] :
           ['You’ve put out two trays of ' + recipe + ' today.', 'I burnt the first tray. The second one is for customers.', 'Then I know which one we’re having for breakfast.']);

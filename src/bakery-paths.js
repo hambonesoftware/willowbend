@@ -3,6 +3,15 @@ import { walkable } from './layout.js';
 const step = .8;
 const neighbors = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 
+function clearSegment(ax, az, bx, bz, radius = .44) {
+  const count = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / .1));
+  for (let i = 0; i <= count; i++) {
+    const t = i / count;
+    if (!walkable(ax + (bx - ax) * t, az + (bz - az) * t, radius)) return false;
+  }
+  return true;
+}
+
 // Find footpaths around the cottages and courtyard furniture when a villager changes stations.
 function route(start, target) {
   const [tx, tz] = target;
@@ -12,12 +21,7 @@ function route(start, target) {
   // Rounding beside an angled wall can put the first grid cell inside the wall.
   // Start from a clear cell that can actually be reached from the actor's feet.
   const reachable = (x, z) => {
-    const px = tx + x * step, pz = tz + z * step, distance = Math.hypot(px - start[0], pz - start[1]);
-    for (let t = 0; t <= distance; t += .1) {
-      const f = distance ? t / distance : 0;
-      if (!walkable(start[0] + (px - start[0]) * f, start[1] + (pz - start[1]) * f, .42)) return false;
-    }
-    return true;
+    return clearSegment(...start, tx + x * step, tz + z * step, .42);
   };
   if (!clear(sx, sz) || !reachable(sx, sz)) {
     const candidates = [];
@@ -44,6 +48,8 @@ function route(start, target) {
       const x = current.x + dx, z = current.z + dz;
       if (Math.abs(x) > 65 || Math.abs(z) > 65 || !clear(x, z)) continue;
       if (dx && dz && (!clear(current.x + dx, current.z) || !clear(current.x, current.z + dz))) continue;
+      // Clear endpoints can still straddle a curved cart or an angled wall.
+      if (!clearSegment(tx + current.x * step, tz + current.z * step, tx + x * step, tz + z * step)) continue;
       const cost = current.cost + Math.hypot(dx, dz);
       const id = key(x, z), known = seen.get(id);
       if (known && known.cost <= cost) continue;

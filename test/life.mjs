@@ -1,7 +1,7 @@
 import { villagerRoutine } from '../src/villager-routines.js';
 import { buildingHit, clearCamera, easeCamera } from '../src/camera-clearance.js';
 import { bakerPath } from '../src/bakery-paths.js';
-import { addBoxSolid, walkable } from '../src/layout.js';
+import { addBoxSolid, addSolid, walkable } from '../src/layout.js';
 import { bakeryRoutine, bakeryStations } from '../src/bakery-routines.js';
 import assert from 'node:assert/strict';
 import { advanceDay, calendar, chapter, createLife, DAY_SECONDS, friendship, letters, remember } from '../src/life.js';
@@ -34,6 +34,20 @@ assert.ok(walkable(besideWall.x, besideWall.z, .42));
 const firstStep = bakerPath(besideWall, [0, 3.2]);
 assert.ok(walkable(...firstStep, .44), 'a villager beside an angled house starts on a reachable path cell');
 angledWall.enabled = () => false;
+const cart = addSolid(.4, 1.036, .65);
+const passingCart = { x: 0, z: 0 };
+bakerPath(passingCart, [1.6, 0]);
+assert.ok(passingCart.bakeryJourney.points.length > 0, 'a route around the cart exists');
+let previous = [passingCart.x, passingCart.z];
+for (const point of passingCart.bakeryJourney.points) {
+  const distance = Math.hypot(point[0] - previous[0], point[1] - previous[1]);
+  for (let i = 0; i <= Math.ceil(distance / .02); i++) {
+    const t = i / Math.max(1, Math.ceil(distance / .02));
+    assert.ok(walkable(previous[0] + (point[0] - previous[0]) * t, previous[1] + (point[1] - previous[1]) * t, .42), 'every step clears the cart between waypoints');
+  }
+  previous = point;
+}
+cart.enabled = () => false;
 
 const life = createLife();
 assert.match(chapter(life, () => false)[0], /^I ·/);
