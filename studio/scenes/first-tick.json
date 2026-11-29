@@ -1,6 +1,6 @@
 {
   "id": "first-tick",
-  "worldRevision": "prototype-3",
+  "worldRevision": "prototype-4",
   "duration": 30,
   "fps": 24,
   "environment": "day",
@@ -89,26 +89,26 @@
       "start": 0,
       "end": 5,
       "from": [
-        3,
-        7.4,
-        19
+        0.5,
+        5,
+        13.6
       ],
       "to": [
-        1.8,
-        4.7,
-        13.3
+        0.2,
+        3.9,
+        10.9
       ],
       "lookFrom": [
         0,
-        3.8,
-        -5
+        4,
+        -6
       ],
       "lookTo": [
         0,
-        3.5,
-        -5
+        4.2,
+        -7
       ],
-      "fov": 48
+      "fov": 62
     },
     {
       "start": 5,

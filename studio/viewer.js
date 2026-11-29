@@ -5,7 +5,7 @@ import {reseed} from '../src/util.js';
 import {box,at,cyl,cone,torus,ball,textTex} from '../src/gfx.js';
 import {storyMaterial,updateArt} from '../src/art-materials.js';
 import * as P from '../src/props.js';
-import {storyHouse,storyTower,streetDress,storyBakery,storyWell,storyBridge,storyWatchtower,storyCave,storyBlockout} from './architecture-v2.js';
+import {storyHouse,storyTower,streetDress,storyBakery,storyWell,storyBridge,storyWatchtower,storyCave,storyBlockout,sculptBuilding} from './architecture-v2.js';
 import {makeDog} from '../src/chibi.js';
 const canvas=document.querySelector('#film'),status=document.querySelector('#status');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
@@ -29,8 +29,8 @@ const stone=storyMaterial(0xb1a38a,'masonry'),wood=storyMaterial(0x77593f,'wood'
 const pave=storyMaterial(0xc6b28e,'paving');pave.side=THREE.DoubleSide;
 terrain();for(const path of Object.values(world.roads))ribbon(path,2.6,pave,(x,z)=>height(x,z)+.055);
 const water=new THREE.MeshStandardMaterial({color:0x699eac,roughness:.42,metalness:.12,side:THREE.DoubleSide});ribbon(world.river,8,water,()=>WATER);const pond=new THREE.Mesh(new THREE.CircleGeometry(world.pond.r,48),water);pond.rotation.x=-Math.PI/2;pond.position.set(world.pond.x,WATER,world.pond.z);scene.add(pond);
-const square=new THREE.Mesh(new THREE.CircleGeometry(6.5,64),pave);square.rotation.x=-Math.PI/2;square.position.y=.09;square.receiveShadow=true;scene.add(square);
-const tileMat=storyMaterial(0xb7a98f,'masonry');const tiles=new THREE.InstancedMesh(new THREE.BoxGeometry(.52,.09,.38),tileMat,900);let count=0;const dummy=new THREE.Object3D();for(let r=-15;r<=15;r++)for(let c=-15;c<=15;c++){const x=c*.53+(r%2)*.26,z=r*.4;if(Math.hypot(x,z)>6.35||count>=900)continue;dummy.position.set(x,.105,z);dummy.rotation.set(0,Math.sin(r*23+c)*.025,0);dummy.updateMatrix();tiles.setMatrixAt(count++,dummy.matrix)}tiles.count=count;tiles.receiveShadow=true;scene.add(tiles);
+const square=new THREE.Mesh(new THREE.CircleGeometry(7.4,72),pave);square.rotation.x=-Math.PI/2;square.position.y=.09;square.receiveShadow=true;scene.add(square);
+const tileMat=storyMaterial(0xb7a98f,'masonry');const tiles=new THREE.InstancedMesh(new THREE.BoxGeometry(.52,.09,.38),tileMat,1700);let count=0;const dummy=new THREE.Object3D();for(let r=-19;r<=19;r++)for(let c=-16;c<=16;c++){const x=c*.53+(r%2)*.26,z=r*.4;if(Math.hypot(x,z)>7.25||count>=1700)continue;dummy.position.set(x,.105,z);dummy.rotation.set(0,Math.sin(r*23+c)*.04,0);dummy.scale.set(.96+.04*Math.sin(c*2+r),1,.96+.04*Math.cos(r*2+c));dummy.updateMatrix();tiles.setMatrixAt(count,dummy.matrix);tiles.setColorAt(count,new THREE.Color().setRGB(.83+.12*Math.sin(c*5+r*3)**2,.85+.1*Math.cos(r*3+c)**2,.82+.12*Math.sin(r+c)**2));count++}tiles.count=count;tiles.receiveShadow=true;scene.add(tiles);
 let hand;const lights=[];
 reseed(20261112);
 for(const o of world.objects){
@@ -48,7 +48,7 @@ for(const o of world.objects){
  case 'cottage':g=o.home?storyHouse(o):storyBlockout(o);break;
  default:g=storyBlockout(o);
  }
- g.name=o.id;g.userData.asset=o.asset;scene.add(g);
+ if(['bakery','merchant','cottage','clocktower'].includes(o.kind)&&o.detail==='hero')sculptBuilding(g,o.kind,o.id);g.name=o.id;g.userData.asset=o.asset;scene.add(g);
 }
 for(const [x,z] of [[-5,-4],[5,-3],[-5,4],[4,4],[-2,8]]){scene.add(P.lamp(x,z));const l=new THREE.PointLight(0xffbb74,0,9,2);l.position.set(x,2.2,z);scene.add(l);lights.push(l)}
 scene.add(P.bench(-4,-1,Math.PI/2),P.bench(3,-4,0));streetDress(scene,world,height);
