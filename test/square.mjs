@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { serve } from './serve.mjs';
 import { launchBrowser } from './browser.mjs';
-import { loadProgress, projects } from '../src/rebuild.js';
+import { deposits, loadProgress, projects } from '../src/rebuild.js';
 import { gardenPoint, villageHomes } from '../src/village-homes.js';
 import { DAY_SECONDS } from '../src/life.js';
 
@@ -33,6 +33,8 @@ try {
   await page.waitForFunction(() => window.READY);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => WB.info().started && getComputedStyle(document.getElementById('splash')).opacity === '0');
+  const supplies = await page.evaluate(nodes => nodes.map(node => ({ name: node.name, open: WB.walkable(node.x, node.z) && WB.walkable(node.x, node.z + .9) })), deposits);
+  for (const node of supplies) assert.ok(node.open, node.name + ' keeps a clear gathering approach');
   const bridgeCrossing = await page.evaluate(() => {
     WB.warp(8.2, -8.4); WB.lookAt(8.2, -20); WB.sim(1.3, ['KeyD', 'ShiftLeft']);
     return WB.info();

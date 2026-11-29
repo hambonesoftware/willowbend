@@ -383,6 +383,7 @@ export function buildWorld(scene) {
     const h = height(x, z);
     return h > WATER + 0.35 && h < 9 && ringDist(x, z) < LIMIT + 6 && pathDist(x, z) > pad &&
       Math.hypot(x, z) > 9 && !plots.some(([px, pz]) => Math.hypot(x - px, z - pz) < 4) && !hitSolid(x, z, r) && !onBridge(x, z) &&
+      !deposits.some(node => Math.hypot(x - node.x, z - node.z) < 2.2 + r) &&
       !(Math.abs(x - F.x) < F.w / 2 + 1.5 && Math.abs(z - F.z) < F.d / 2 + 1.5) &&
       Math.hypot(x - G.x, z - G.z) > 9.5;
   };
