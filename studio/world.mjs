@@ -15,7 +15,7 @@ add('clocktower','clocktower',0,-10,6.8,6.8,15.4,'hero',{anchors:{face:[0,9,-7.2
 add('post-office','merchant',-8,6,8,8,10.5,'hero',{color:0x91a8a2,label:'POST'});
 add('merchant-house','merchant',9,-5,8,8,10.5,'hero',{color:0xcfab85,label:'GENERAL STORE'});
 add('lantern-bookshop','merchant',-8,-2,8,8,10.5,'hero',{color:0xb2a0ba,label:'BOOKS'});
-add('tailors-corner','merchant',11,9,8,8,10.5,'hero',{color:0xd6b18b,label:'TAILOR'});
+add('tailors-corner','merchant',-10,-17.5,8,8,10.5,'hero',{color:0xd6b18b,label:'TAILOR'});
 add('well','well',0,0,3,3,4,'hero');
 add('market','market',-5,23,8,5,4);
 add('farm-barn','barn',-21,21,9,7,5);
