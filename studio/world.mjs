@@ -17,7 +17,7 @@ add('merchant-house','merchant',9,-5,5.8,5,8,'hero',{color:0xcfab85,label:'GENER
 add('well','well',0,0,2,2,3,'hero');
 add('market','market',-5,23,8,5,4);
 add('farm-barn','barn',-21,21,9,7,5);
-add('orchard','orchard',...Object.values(SITES.orchard),12,12,4);
+add('orchard','orchard',SITES.orchard.x,SITES.orchard.z,12,12,4);
 add('cider-stand','stall',-28,2,4,3,3);
 add('pond-shelter','shelter',-16,37,4,4,3);
 add('elder-tree','elder-tree',SITES.glade.x,SITES.glade.z,10,10,12);

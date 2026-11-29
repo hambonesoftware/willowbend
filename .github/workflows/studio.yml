@@ -1,0 +1,49 @@
+name: Willowbend Studio production test
+on:
+  pull_request:
+    paths:
+      - 'studio/**'
+      - '.github/workflows/studio.yml'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Render full 1080p/24fps video instead of draft
+        type: boolean
+        default: false
+jobs:
+  production-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright-core install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm test
+      - name: Render actual scene frames
+        run: |
+          node render.mjs preview first-tick 0 day
+          node render.mjs preview first-tick 15 day
+          node render.mjs preview first-tick 25 night
+      - name: Render 30-second scene
+        run: |
+          if [ "${{ inputs.full }}" = "true" ]; then
+            npm run video
+          else
+            node --input-type=module -e "import {render} from './render.mjs'; console.log(await render({mode:'video',width:640,height:360,fps:12}))"
+          fi
+      - name: Check actual video
+        run: ffprobe -v error -show_entries format=duration -show_entries stream=width,height,codec_name -of json output/first-tick/first-tick.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: willowbend-first-tick
+          path: |
+            studio/output/first-tick/*.png
+            studio/output/first-tick/*.mp4
