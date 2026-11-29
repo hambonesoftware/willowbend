@@ -5,13 +5,13 @@ export const tileSize = 32;
 const entries = [];
 function add(id, kind, x, z, w, d, h, detail='blockout', extra={}) {
   const y=height(x,z);
-  entries.push({id,kind,asset:id+(kind==='elder-tree'?'@prototype-1':'@prototype-4'),position:[x,y,z],ownerTile:[Math.floor(x/tileSize),Math.floor(z/tileSize)],bounds:{min:[x-w/2,y,z-d/2],max:[x+w/2,y+h,z+d/2]},size:[w,h,d],detail,...extra});
+  entries.push({id,kind,asset:id+(kind==='clocktower'?'@hero-1':kind==='elder-tree'?'@prototype-1':'@prototype-4'),position:[x,y,z],ownerTile:[Math.floor(x/tileSize),Math.floor(z/tileSize)],bounds:{min:[x-w/2,y,z-d/2],max:[x+w/2,y+h,z+d/2]},size:[w,h,d],detail,...extra});
 }
 for (const home of villageHomes) add(home.id+'-cottage','cottage',...home.site,10,10,9,'hero',{home});
 add('bruno-cottage','cottage',-17,-13,7,7,8);
 add('player-cottage','cottage',6,28,7,7,8);
 add('bakery','bakery',7,8.5,14,14,8,'hero');
-add('clocktower','clocktower',0,-10,6.8,6.8,15.4,'hero',{anchors:{face:[0,9,-7.2]}});
+add('clocktower','clocktower',0,-10,11.0,9.0,18.1,'hero',{anchors:{face:[-.3,9.59,-6.84],entrance:[0,.48,-6.9],lantern:[.18,14.61,-10]},generator:'hero-clocktower@1'});
 add('post-office','merchant',-8,6,8,8,10.5,'hero',{color:0x91a8a2,label:'POST'});
 add('merchant-house','merchant',9,-5,8,8,10.5,'hero',{color:0xcfab85,label:'GENERAL STORE'});
 add('lantern-bookshop','merchant',-8,-2,8,8,10.5,'hero',{color:0xb2a0ba,label:'BOOKS'});
@@ -35,7 +35,7 @@ add('forgotten-cottage','cottage',-27,-12,6,6,6);
 add('woodland-shelter','shelter',-6,-48,5,4,4);
 add('boathouse','shelter',-24,42,5,5,4);
 add('railway-station','station',14,36,12,6,6);
-export const world={id:'willowbend-valley',revision:'prototype-4',sourceRevision,tileSize,roads:PATHS,river:RIVER,pond:POND,objects:entries};
+export const world={id:'willowbend-valley',revision:'prototype-5',sourceRevision,tileSize,roads:PATHS,river:RIVER,pond:POND,objects:entries};
 export function query({id,text,bounds}={}){
   return entries.filter(o=>(!id||o.id===id)&&(!text||(o.id+' '+o.kind).includes(text.toLowerCase()))&&(!bounds||[0,1,2].every(i=>o.bounds.max[i]>=bounds.min[i]&&o.bounds.min[i]<=bounds.max[i])));
 }

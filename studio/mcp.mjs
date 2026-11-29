@@ -13,6 +13,6 @@ server.tool('asset_catalog',{},async()=>out(catalog));
 server.tool('scene_read',{id:z.string()},async({id})=>out(await readScene(id)));
 server.tool('scene_validate',{scene:z.record(z.any())},async({scene})=>{const errors=validate(scene);return out({valid:errors.length===0,errors})});
 server.tool('scene_write',{scene:z.record(z.any())},async({scene})=>out({id:await writeScene(scene)}));
-server.tool('scene_preview',{id:z.string(),time:z.number(),environment:z.enum(['day','night']).optional()},async a=>{const p=await render({...a,mode:'preview'});return {content:[{type:'image',mimeType:'image/png',data:(await readFile(p)).toString('base64')},{type:'text',text:p}]}});
+server.tool('scene_preview',{id:z.string(),time:z.number(),environment:z.enum(['day','night']).optional(),review:z.enum(['front','rear','entrance','crown','dial','village','village-night']).optional()},async a=>{const p=await render({...a,mode:'preview'});return {content:[{type:'image',mimeType:'image/png',data:(await readFile(p)).toString('base64')},{type:'text',text:p}]}});
 server.tool('scene_render',{id:z.string(),quality:z.enum(['draft','full']).default('draft')},async({id,quality})=>out({path:await render({id,mode:'video',width:quality==='full'?1920:640,height:quality==='full'?1080:360,fps:quality==='full'?24:12})}));
 await server.connect(new StdioServerTransport());

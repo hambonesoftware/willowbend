@@ -20,12 +20,9 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright-core install --with-deps chromium
       - run: npm test
-      - name: Render actual scene frames
+      - name: Render seven architectural review stills
         run: |
-          node render.mjs preview first-tick 0 day
-          node render.mjs preview first-tick 15 day
-          node render.mjs preview first-tick 25 night
-          node --input-type=module -e "import {render} from './render.mjs'; await render({time:3,width:1920,height:1080,environment:'day'}); await render({time:25,width:1280,height:720,environment:'day'})"
+          node --input-type=module -e "import {render} from './render.mjs'; for (const review of ['front','rear','entrance','crown','dial','village','village-night']) await render({review,width:1920,height:1080,environment:review==='village-night'?'night':'day'})"
       - name: Upload still-image previews
         uses: actions/upload-artifact@v4
         if: always()
