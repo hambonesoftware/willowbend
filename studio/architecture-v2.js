@@ -1,0 +1,97 @@
+// Film-set construction: one dimensional contract drives walls, gables and curved roof.
+import * as THREE from 'three';
+import {box,at,cyl,torus,ball,textTex} from '../src/gfx.js';
+import {storyMaterial,artNoise} from '../src/art-materials.js';
+const mat=storyMaterial, oak=mat(0x70503b,'wood'), trim=mat(0xb99365,'wood'), stone=mat(0xa69c84,'masonry'), mortar=mat(0x837d6c,'masonry'), glass=mat(0x516f76,'glass'), brass=mat(0xc39a50), dark=mat(0x41372e), cream=mat(0xe7d5b1,'plaster');
+const put=(g,m,x,y,z)=>{g.add(at(m,x,y,z));return m};
+const beam=(g,a,b,width=.12,material=oak)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),m=box(width,A.distanceTo(B),width,material,0,.018);m.position.copy(A).lerp(B,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.sub(A).normalize());g.add(m);return m};
+function surface(w,d,rise,ridge=0){
+ const half=w/2,run=d/2;
+ return (x,z)=>{const u=x<ridge?(ridge-x)/(half+ridge):(x-ridge)/(half-ridge);return rise*Math.pow(Math.max(0,1-u),1.34)+.18*u*u+.08*Math.pow(z/run,2)*Math.sin(Math.PI*Math.min(1,u));};
+}
+function roofShell(g,{w,d,eave,rise,ridge=0,color,bodyW,bodyD,wall=cream}){
+ const y=surface(w,d,rise,ridge), group=new THREE.Group();group.name='fitted-curved-roof';g.add(group);
+ const nx=40,nz=18,pts=[],indices=[];
+ for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=-w/2+w*i/nx,z=-d/2+d*j/nz;pts.push(x,eave+y(x,z),z)}
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;indices.push(a,b,a+1,a+1,b,b+1)}
+ const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geom.setIndex(indices);geom.computeVertexNormals();
+ const under=mat(color,'roof').clone();under.side=THREE.DoubleSide;const base=new THREE.Mesh(geom,under);base.castShadow=base.receiveShadow=true;group.add(base);
+ // Each end wall closes against the same roof function at its exact wall plane.
+ for(const side of [-1,1]){const z=side*bodyD/2,shape=new THREE.Shape();shape.moveTo(-bodyW/2,-.10);shape.lineTo(bodyW/2,-.10);for(let k=36;k>=0;k--){const x=-bodyW/2+bodyW*k/36;shape.lineTo(x,y(x,z)-.025)}shape.closePath();const panel=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.16,bevelEnabled:false}),wall);panel.position.set(0,eave,z-.08);panel.castShadow=panel.receiveShadow=true;g.add(panel);
+ for(const sx of [-1,1])for(let i=0;i<14;i++){const a=ridge+sx*(w/2-sx*ridge)*i/14,b=ridge+sx*(w/2-sx*ridge)*(i+1)/14;beam(group,[a,eave+y(a,side*d/2)-.05,side*d/2],[b,eave+y(b,side*d/2)-.05,side*d/2],.15,oak)}
+ }
+ // Tile matrices follow the exact local surface tangent; staggered courses overlap.
+ const colors=[.78,.87,.95,1,1.07,1.13].map(n=>new THREE.Color(color).multiplyScalar(n));
+ const tileGeo=box(1,1,1,0xffffff,0,.045).geometry;
+ const rows=16,cols=Math.ceil(d/.34),tiles=new THREE.InstancedMesh(tileGeo,new THREE.MeshStandardMaterial({roughness:.93,vertexColors:false}),2*rows*cols);const obj=new THREE.Object3D(),basis=new THREE.Matrix4();let count=0;
+ for(const side of [-1,1])for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+  const dx=(w/2-side*ridge)/rows,x=ridge+side*dx*(i+.5),dz=d/cols,z=-d/2+dz*(j+.5),dy=(y(x+.005,z)-y(x-.005,z))/.01,dyz=(y(x,z+.005)-y(x,z-.005))/.01;
+  const X=new THREE.Vector3(1,dy,0).normalize(),Z=new THREE.Vector3(0,dyz,1).normalize(),Y=new THREE.Vector3().crossVectors(Z,X).normalize();Z.crossVectors(X,Y).normalize();basis.makeBasis(X,Y,Z);obj.quaternion.setFromRotationMatrix(basis);
+  obj.position.set(x,eave+y(x,z),z);obj.position.addScaledVector(Y,.045+artNoise(i*337+j*97+side*13)*.016);
+  obj.scale.set(dx*Math.sqrt(1+dy*dy)*1.10,.09,dz*1.025);obj.updateMatrix();tiles.setMatrixAt(count,obj.matrix);tiles.setColorAt(count,colors[Math.floor(artNoise(i*311+j*71+side*23)*colors.length)]);count++;
+ }tiles.castShadow=tiles.receiveShadow=true;group.add(tiles);
+ for(let j=0;j<cols;j++){const z=-d/2+(j+.5)*d/cols;const cap=cyl(.12,.14,d/cols+.035,mat(color,'roof'),0,12);cap.rotation.x=Math.PI/2;put(group,cap,ridge,eave+y(ridge,z)+.075,z)}
+ for(const side of [-1,1])beam(group,[side*w/2,eave+y(side*w/2,-d/2)-.05,-d/2],[side*w/2,eave+y(side*w/2,d/2)-.05,d/2],.15,oak);
+ return group;
+}
+function masonryBase(g,w,d,h=.5){put(g,box(w,h,d,mortar,0,.07),0,h/2,0);for(const side of [-1,1])for(let r=0;r<2;r++){const count=Math.ceil(w/.47);for(let i=0;i<count;i++){const x=-w/2+(i+.5)*w/count;put(g,box(w/count-.025,h/2-.027,.11,mat([0xb3a68f,0x9c957f,0xc0b39b][(i+r)%3],'masonry'),0,.025),x,(r+.5)*h/2,side*d/2)}const n=Math.ceil(d/.47);for(let i=0;i<n;i++)put(g,box(.11,h/2-.027,d/n-.025,stone,0,.025),side*w/2,(r+.5)*h/2,-d/2+(i+.5)*d/n)}}
+function archShape(w,h){const s=new THREE.Shape(),r=w/2;s.moveTo(-r,0);s.lineTo(r,0);s.lineTo(r,h-r);s.absarc(0,h-r,r,0,Math.PI,false);s.lineTo(-r,0);return s}
+function archPanel(w,h,depth,material){const m=new THREE.Mesh(new THREE.ExtrudeGeometry(archShape(w,h),{depth,bevelEnabled:false}),material);m.castShadow=m.receiveShadow=true;return m}
+function opening(g,x,y,z,w,h,kind='window',accent=trim){
+ const a=new THREE.Group();a.position.set(x,y,z);g.add(a);
+ // Wall surround overlaps the inset frame, creating a visible reveal.
+ put(a,archPanel(w+.24,h+.16,.16,oak),0,0,-.10);
+ put(a,archPanel(w,h,.045,kind==='door'?accent:glass),0,.045,.075);
+ if(kind==='door'){for(let i=0;i<5;i++)put(a,box(.024,h*.70,.025,oak,0),-w*.36+i*w*.18,h*.36,.13);put(a,ball(.055,brass,0),w*.30,h*.42,.16)}
+ else {put(a,box(.045,h*.82,.06,trim,0),0,h*.43,.16);put(a,box(w*.86,.045,.06,trim,0),0,h*.47,.16);put(a,box(w+.32,.13,.40,stone,0,.035),0,-.045,.12)}
+ return a;
+}
+function facade(g,{w,d,y,h,wall,door=false,shop=false,accent,back=false,side=false,style=''}){
+ const face=new THREE.Group();if(side){face.rotation.y=side*Math.PI/2;face.position.x=side*w/2}else{face.rotation.y=back?Math.PI:0;face.position.z=(back?-1:1)*d/2}g.add(face);const width=side?d:w;
+ const hasDoor=door&&!back&&!side;const specs=hasDoor?(shop?[{x:-width*.30,w:1.10,h:2.26,y:0,k:'door'},{x:width*.18,w:width*.43,h:1.65,y:.68,k:'window'}]:[{x:0,w:1.20,h:2.25,y:0,k:'door'},{x:-width*.32,w:.82,h:1.24,y:.84,k:'window'},{x:width*.32,w:.82,h:1.24,y:.84,k:'window'}]):[{x:-width*.25,w:Math.min(1.05,width*.24),h:1.48,y:.65,k:'window'},{x:width*.25,w:Math.min(1.05,width*.24),h:1.48,y:.65,k:'window'}];
+ // Construct walls in courses around openings rather than covering holes with opaque wall cubes.
+ const xedges=[-width/2,width/2],yedges=[0,h];for(const s of specs){xedges.push(s.x-s.w/2,s.x+s.w/2);yedges.push(s.y,s.y+s.h)}
+ const xx=[...new Set(xedges)].sort((a,b)=>a-b),yy=[...new Set(yedges)].sort((a,b)=>a-b);
+ for(let i=0;i<xx.length-1;i++)for(let j=0;j<yy.length-1;j++){const x=(xx[i]+xx[i+1])/2,v=(yy[j]+yy[j+1])/2;if(specs.some(s=>Math.abs(x-s.x)<s.w/2&&v>s.y&&v<s.y+s.h))continue;put(face,box(xx[i+1]-xx[i]+.012,yy[j+1]-yy[j]+.012,.24,wall,0,.018),x,y+v,-.11)}
+ for(const s of specs){opening(face,s.x,y+s.y,.03,s.w,s.h,s.k,accent);if(s.k==='window'&&!shop){for(const side of [-1,1]){const sh=put(face,box(.22,s.h*.84,.09,accent,0,.025),s.x+side*(s.w/2+.23),y+s.y+s.h*.45,.10);sh.rotation.y=side*.23}const planter=put(face,box(s.w+.16,.21,.35,accent,0,.035),s.x,y+s.y-.12,.22);for(let k=0;k<5;k++){const plant=ball(.105,mat(0x71834d,'foliage'),0,10,8);plant.scale.y=1.4;put(face,plant,s.x-s.w*.38+k*s.w*.19,y+s.y+.04,.30);put(face,ball(.055,[0xe1a095,0xe5c474,0xd4b5cf][k%3],0,8,6),s.x-s.w*.38+k*s.w*.19,y+s.y+.16,.32)}}}
+ for(const edge of [-1,1])put(face,box(.16,h,.18,oak,0,.025),edge*(width/2-.07),y+h/2,.06);
+ put(face,box(width+.12,.15,.20,oak,0,.025),0,y+h-.07,.065);
+ if(!door){for(const edge of [-1,1])beam(face,[edge*(width/2-.10),y+.14,.07],[edge*width*.36,y+.68,.07],.09,oak)}
+ if(shop&&!back&&!side){const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*.73,.48),new THREE.MeshBasicMaterial({map:textTex(style,{size:62,color:'#f7e8c7'}),transparent:true}));put(face,box(width*.78,.61,.14,oak,0,.05),0,y+h-.28,.23);put(face,sign,0,y+h-.28,.313);const cloth=mat(0xa57862,'cloth');const aw=put(face,box(width*.83,.075,.95,cloth,0,.025),0,y+2.40,.62);aw.rotation.x=.22;for(let i=0;i<9;i++)put(face,box(width*.083,.21,.055,i%2?cloth:cream,0,.025),-width*.37+i*width*.092,y+2.24,1.07)}
+}
+export function storyHouse(o,{merchant=false}={}){
+ const h=o.home||{},g=new THREE.Group();g.name=o.id;
+ const w=merchant?4.85:4.4+(h.w||3)*.22,d=merchant?4.35:3.95,floors=merchant?2:1,level=merchant?2.95:2.85,base=.48,eave=base+floors*level,upperW=w+(merchant?.26:0),upperD=d+(merchant?.20:0),wall=mat(o.color||h.wall||0xe4d2b5,'plaster'),accent=mat(h.door||0x73948c,'wood'),roof=h.roof||0x906b61;
+ masonryBase(g,w+.2,d+.2,base);
+ for(let i=0;i<floors;i++){const fw=i?upperW:w,fd=i?upperD:d;for(const facing of [{},{back:true},{side:1},{side:-1}])facade(g,{w:fw,d:fd,y:base+i*level,h:level,wall:i?cream:wall,accent,door:i===0,shop:merchant&&i===0&&!facing.back&&!facing.side,style:o.label||'SHOP',...facing});if(i)put(g,box(fw+.18,.23,fd+.18,oak,0,.04),0,base+i*level,0)}
+ roofShell(g,{w:upperW+.9,d:upperD+.88,eave,rise:merchant?2.0:2.25,ridge:merchant?.25:-.18,color:roof,bodyW:upperW,bodyD:upperD,wall});
+ for(const side of [-1,1]){const end=new THREE.Group();end.position.z=side*(upperD/2+.105);end.rotation.y=side===1?0:Math.PI;g.add(end);opening(end,0,eave+.24,0,.68,.92,'window',accent);beam(end,[-upperW*.43,eave+.03,.05],[0,eave+1.65,.05],.11,oak);beam(end,[0,eave+1.65,.05],[upperW*.43,eave+.03,.05],.11,oak)}
+ const chimneyX=w*.28,chimneyZ=-d*.22;put(g,box(.65,2.15,.64,mat(0xaa806a,'masonry'),0,.06),chimneyX,eave+1.2,chimneyZ);put(g,box(.85,.20,.83,stone,0,.04),chimneyX,eave+2.31,chimneyZ);put(g,box(.47,.03,.45,dark,0),chimneyX,eave+2.425,chimneyZ);
+ for(let i=0;i<3;i++)put(g,box(1.52,.15,.42,stone,0,.035),merchant?-w*.30:0,.075+i*.15,d/2+.66-i*.18);
+ g.position.set(...o.position);g.rotation.y=Math.atan2(-o.position[0],-o.position[2]);return g;
+}
+export function storyTower(o){
+ const g=new THREE.Group();g.name=o.id;const w=4.65,d=4.65,eave=10.13;
+ masonryBase(g,w+.5,d+.5,.65);
+ // Stepped stone corners and a timber-framed middle level, with real relief.
+ put(g,box(w,6.05,d,cream,0,.09),0,3.55,0);put(g,box(w+.24,.30,d+.24,stone,0,.05),0,6.62,0);put(g,box(w+.18,3.2,d+.18,mat(0xb6a68a,'masonry'),0,.08),0,8.3,0);
+ for(const sx of [-1,1])for(const sz of [-1,1])for(let i=0;i<12;i++)put(g,box(.43,.42,.43,mat(i%2?0xb9ac92:0x9e967e,'masonry'),0,.035),sx*w/2, .78+i*.49,sz*d/2);
+ for(let side=0;side<4;side++){const f=new THREE.Group();f.rotation.y=side*Math.PI/2;f.position.set(Math.sin(f.rotation.y)*d/2,0,Math.cos(f.rotation.y)*d/2);g.add(f);for(const x of [-1.96,1.96])put(f,box(.15,5.1,.18,oak,0,.02),x,3.73,.05);for(const y of [2.95,5.95])put(f,box(w,.18,.21,oak,0,.03),0,y,.08);if(side===0)opening(f,0,.65,.06,1.37,2.42,'door',trim);else opening(f,0,1.2,.07,.83,1.55);opening(f,0,3.45,.07,.91,1.72);for(const sx of [-1,1])beam(f,[sx*1.9,3.0,.09],[sx*.95,3.85,.09],.10);for(let i=0;i<7;i++)put(f,box(.30,.20,.32,oak,0,.025),-1.95+i*.65,6.28,.14)}
+ roofShell(g,{w:5.65,d:5.65,eave,rise:3.10,ridge:.22,color:0x9d6959,bodyW:w+.18,bodyD:d+.18,wall:cream});
+ const faceZ=2.49,faceY=9;
+ put(g,torus(1.16,.12,oak,0),0,faceY,faceZ);put(g,torus(1.07,.045,brass,0),0,faceY,faceZ+.095);
+ const face=new THREE.Mesh(new THREE.CircleGeometry(1.06,64),new THREE.MeshStandardMaterial({color:0xf0d8a5,roughness:.68}));put(g,face,0,faceY,faceZ+.055);
+ for(let n=0;n<12;n++){const a=n*Math.PI/6,m=box(n%3===0?.105:.065,n%3===0?.18:.115,.035,oak,0,.012);m.rotation.z=-a;put(g,m,Math.sin(a)*.87,faceY+Math.cos(a)*.87,faceZ+.13)}
+ const hour=new THREE.Group(),hand=new THREE.Group();for(const p of [hour,hand]){p.position.set(0,faceY,faceZ+.16);g.add(p)}hour.rotation.z=-Math.PI*.77;put(hour,box(.13,.60,.04,oak,0,.025),0,.22,.03);put(hand,box(.075,.90,.035,oak,0,.02),0,.34,0);put(g,ball(.095,brass,0),0,faceY,faceZ+.24);
+ const fin=cyl(.035,.035,.82,brass,0,10);put(g,fin,.22,eave+3.48,0);put(g,ball(.15,brass,0),.22,eave+3.90,0);
+ g.position.set(...o.position);return {group:g,hand};
+}
+export function streetDress(scene,world,height){
+ const hedge=mat(0x778952,'foliage'),leaf=mat(0x647b46,'foliage'),flower=mat(0xdba18b),soil=mat(0x63543e,'soil');
+ function planter(x,z,yaw=0){const p=new THREE.Group();p.position.set(x,height(x,z),z);p.rotation.y=yaw;put(p,box(1.5,.42,.65,oak,0,.07),0,.21,0);put(p,box(1.32,.035,.51,soil,0),0,.43,0);for(let i=0;i<7;i++){const b=ball(.16,i%2?hedge:leaf,0,12,9);b.scale.set(.85,1.25,.9);put(p,b,-.57+i*.19,.55,.02);put(p,ball(.07,i%3?flower:mat(0xe1c271),0,10,8),-.57+i*.19,.73,.06)}scene.add(p)}
+ for(const [x,z,y] of [[-6,-2,0],[5,-5,0],[-6,4,.4],[4.9,5,.2],[-1,-6.5,0],[2.5,-7,0],[-5.6,-6,0]])planter(x,z,y);
+ // low dry stone edges and shrub masses separate yards without obscuring performers.
+ for(const [x,z,angle,len] of [[-10,-4,.1,3.1],[10,0,.7,3.7],[-12,8,.2,2.5],[12,-10,0,2.6]]){const g=new THREE.Group();g.position.set(x,height(x,z),z);g.rotation.y=angle;for(let i=0;i<Math.floor(len/.42);i++){put(g,box(.40,.34,.52,stone,0,.055),-len/2+.22+i*.42,.17,0);const b=ball(.30,i%2?leaf:hedge,0,12,10);b.scale.set(1,1.3,1);put(g,b,-len/2+.22+i*.42,.51,0)}scene.add(g)}
+ // Curving strings of pennants are set dressing rather than geometry floating without supports.
+ for(const [a,b] of [[[-6,5.2,-3],[5,5.0,-3]],[[-6,4.5,4.7],[5,4.5,4.7]]]){const pts=[];for(let i=0;i<=24;i++){const u=i/24;pts.push(new THREE.Vector3(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u-.65*Math.sin(Math.PI*u),a[2]+(b[2]-a[2])*u))}const c=new THREE.CatmullRomCurve3(pts),rope=new THREE.Mesh(new THREE.TubeGeometry(c,24,.018,6,false),oak);scene.add(rope);for(const p of [a,b]){const post=cyl(.055,.085,p[1],oak,0,10);put(scene,post,p[0],p[1]/2,p[2])}for(let i=1;i<12;i++){const p=c.getPoint(i/12),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute([-.18,0,0,.18,0,0,0,-.36,.02],3));geo.computeVertexNormals();const m=mat([0xb87a64,0xe1bc74,0x829d91,0x9b829a][i%4],'cloth').clone();m.side=THREE.DoubleSide;const flag=new THREE.Mesh(geo,m);flag.position.copy(p);scene.add(flag)}}
+}
