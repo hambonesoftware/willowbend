@@ -1,0 +1,18 @@
+{
+  "name": "willowbend-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "preview": "node render.mjs preview",
+    "video": "node render.mjs video",
+    "mcp": "node mcp.mjs",
+    "serve": "node ../test/serve.mjs 8934"
+  },
+  "dependencies": {
+    "three": "0.160.0",
+    "playwright-core": "1.49.1",
+    "@modelcontextprotocol/sdk": "1.12.1",
+    "zod": "3.25.76"
+  }
+}
