@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {world,query,tile,tileSize} from './world.mjs';import {readScene,validate} from './core.mjs';
+test('stable unique IDs and single tile ownership',()=>{assert.equal(new Set(world.objects.map(o=>o.id)).size,world.objects.length);for(const o of world.objects){assert.deepEqual(o.ownerTile,[Math.floor(o.position[0]/tileSize),Math.floor(o.position[2]/tileSize)]);assert.ok(tile(...o.ownerTile).some(a=>a.id===o.id))}});
+test('overlap lookup keeps entire objects',()=>{for(const o of world.objects){const lo=o.bounds.min,hi=o.bounds.max;for(let x=Math.floor(lo[0]/tileSize);x<=Math.floor(hi[0]/tileSize);x++)for(let z=Math.floor(lo[2]/tileSize);z<=Math.floor(hi[2]/tileSize);z++)assert.ok(tile(x,z).some(a=>a.id===o.id))}});
+test('first tick validates and malformed scene fails',async()=>{const s=await readScene('first-tick');assert.deepEqual(validate(s),[]);s.shots[1].start=6;assert.ok(validate(s).length)});
+
+test('storybook pass pins a new manifest and retains the story anchors',()=>{assert.equal(world.revision,'prototype-5');for(const id of ['clocktower','bakery','post-office','merchant-house','mabel-cottage','lantern-bookshop','tailors-corner'])assert.equal(query({id}).length,1);assert.equal(query({id:'clocktower'})[0].asset,'clocktower@hero-1')});
+
+test('hero landmark retains its anchor and has a new independent asset revision',()=>{const t=query({id:'clocktower'})[0];assert.deepEqual(t.position.slice(0,3).filter((_,i)=>i!==1),[0,-10]);assert.ok(t.bounds.max[1]-t.bounds.min[1]>=17);assert.equal(t.anchors.face.length,3);assert.equal(t.generator,'hero-clocktower@1')});

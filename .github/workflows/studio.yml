@@ -1,0 +1,32 @@
+name: Willowbend Studio still-image test
+on:
+  pull_request:
+    paths:
+      - 'studio/**'
+      - '.github/workflows/studio.yml'
+  workflow_dispatch:
+jobs:
+  production-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm test
+      - name: Render seven architectural review stills
+        run: |
+          node --input-type=module -e "import {render} from './render.mjs'; for (const review of ['front','rear','entrance','crown','dial','village','village-night']) await render({review,width:1920,height:1080,environment:review==='village-night'?'night':'day'})"
+      - name: Upload still-image previews
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: willowbend-still-previews
+          path: studio/output/first-tick/*.png
+          if-no-files-found: error
