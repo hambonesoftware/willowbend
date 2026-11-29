@@ -28,3 +28,6 @@ world.mjs pins source commit 7bc92bf179248653c53b27e7298ff712b9d919e8. The proto
  
 ## Limits
 This is a technical/visual first pass, not final animation quality. Pivot rig and simple procedural poses are reused; no deforming skeletal mesh, foot IK, verified lip sync or authored Blender clips yet. Three.js renderer only; Blender parity, asset freezing, final dialogue and detailed set art remain required for milestone acceptance. No changes to original game files.
+
+## Construction revision 3
+The studio no longer imports game cottage, bakery, well, bridge, cave or watchtower geometry. Film-set structures use the studio's new architectural generators; off-set buildings remain intentionally simplified blockouts. Existing landscape/vegetation and character systems remain reused. The earlier prototype is retained in Git history. New assets remain source-generated, not independently frozen exports.

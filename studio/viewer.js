@@ -4,10 +4,8 @@ import {height, WATER} from '../src/layout.js';
 import {reseed} from '../src/util.js';
 import {box,at,cyl,cone,torus,ball,textTex} from '../src/gfx.js';
 import {storyMaterial,updateArt} from '../src/art-materials.js';
-import {villageCottage,tiledRoof} from '../src/storybook-architecture.js';
-import {bakeryCourtyard} from '../src/bakery-courtyard.js';
 import * as P from '../src/props.js';
-import {storyHouse,storyTower,streetDress} from './architecture-v2.js';
+import {storyHouse,storyTower,streetDress,storyBakery,storyWell,storyBridge,storyWatchtower,storyCave,storyBlockout} from './architecture-v2.js';
 import {makeDog} from '../src/chibi.js';
 const canvas=document.querySelector('#film'),status=document.querySelector('#status');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
@@ -35,8 +33,23 @@ const square=new THREE.Mesh(new THREE.CircleGeometry(6.5,64),pave);square.rotati
 const tileMat=storyMaterial(0xb7a98f,'masonry');const tiles=new THREE.InstancedMesh(new THREE.BoxGeometry(.52,.09,.38),tileMat,900);let count=0;const dummy=new THREE.Object3D();for(let r=-15;r<=15;r++)for(let c=-15;c<=15;c++){const x=c*.53+(r%2)*.26,z=r*.4;if(Math.hypot(x,z)>6.35||count>=900)continue;dummy.position.set(x,.105,z);dummy.rotation.set(0,Math.sin(r*23+c)*.025,0);dummy.updateMatrix();tiles.setMatrixAt(count++,dummy.matrix)}tiles.count=count;tiles.receiveShadow=true;scene.add(tiles);
 let hand;const lights=[];
 reseed(20261112);
-const bakery=bakeryCourtyard(scene);bakery.sync(true);
-for(const o of world.objects){const [x,y,z]=o.position;if(o.kind==='bakery')continue;if(o.kind==='clocktower'){const t=storyTower(o);scene.add(t.group);hand=t.hand;continue}if(o.kind==='merchant'){scene.add(storyHouse(o,{merchant:true}));continue}if(o.kind==='well'){scene.add(P.well(x,z));continue}if(o.home){scene.add(storyHouse(o));continue}if(o.kind==='elder-tree'){scene.add(P.elderTree(x,z));continue}if(o.kind==='tower'){scene.add(P.watchtower(x,z));continue}if(o.kind==='cave'){scene.add(P.cave(x,z,Math.atan2(-x,-z)));continue}if(o.kind==='bridge'){scene.add(P.bridge(22.5,39.5,-21,x=>.18+Math.sin((x-22.5)/17*Math.PI)*.95));continue}const [w,h,d]=o.size;const g=new THREE.Group();g.add(at(box(w*.85,h*.65,d*.85,storyMaterial(0xb1a58d,'plaster'),0,.09),0,h*.325,0));const sh=new THREE.Shape();sh.moveTo(-w*.425,0);sh.lineTo(.08,h*.31);sh.lineTo(w*.425,0);sh.closePath();const gab=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:d*.85,bevelEnabled:false}),storyMaterial(0xb1a58d,'plaster'));g.add(at(gab,0,h*.65,-d*.425));const roof=tiledRoof(w*.97,d*.97,h*.31,0x928375,.08);g.add(at(roof,0,h*.80,0));g.position.set(x,y,z);scene.add(g)}
+for(const o of world.objects){
+ const [x,y,z]=o.position;
+ let g;
+ switch(o.kind){
+ case 'bakery':g=storyBakery(o);break;
+ case 'clocktower':{const t=storyTower(o);g=t.group;hand=t.hand;break}
+ case 'merchant':g=storyHouse(o,{merchant:true});break;
+ case 'well':g=storyWell(o);break;
+ case 'elder-tree':g=P.elderTree(x,z);break;
+ case 'tower':g=storyWatchtower(o);break;
+ case 'cave':g=storyCave(o);break;
+ case 'bridge':g=storyBridge(o);break;
+ case 'cottage':g=o.home?storyHouse(o):storyBlockout(o);break;
+ default:g=storyBlockout(o);
+ }
+ g.name=o.id;g.userData.asset=o.asset;scene.add(g);
+}
 for(const [x,z] of [[-5,-4],[5,-3],[-5,4],[4,4],[-2,8]]){scene.add(P.lamp(x,z));const l=new THREE.PointLight(0xffbb74,0,9,2);l.position.set(x,2.2,z);scene.add(l);lights.push(l)}
 scene.add(P.bench(-4,-1,Math.PI/2),P.bench(3,-4,0));streetDress(scene,world,height);
 for(let i=0;i<220;i++){const a=i*2.39996,r=18+(i%29)*2.65,x=Math.cos(a)*r,z=Math.sin(a)*r;if(world.objects.some(o=>Math.hypot(o.position[0]-x,o.position[2]-z)<5)||Object.values(world.roads).some(p=>p.some(([px,pz])=>Math.hypot(px-x,pz-z)<3)))continue;scene.add(P.roundTree(x,z,1.15+(i%7)*.19,0x82976a))}
@@ -47,7 +60,7 @@ const clamp=(n)=>Math.max(0,Math.min(1,n)),ease=n=>{n=clamp(n);return n*n*(3-2*n
 function sample(keys,t,field){if(t<=keys[0].t)return keys[0][field];for(let i=1;i<keys.length;i++)if(t<=keys[i].t){const a=keys[i-1],b=keys[i],u=clamp((t-a.t)/(b.t-a.t));return Array.isArray(a[field])?mix(a[field],b[field],u):THREE.MathUtils.lerp(a[field],b[field],u)}return keys.at(-1)[field]}
 function frame(time){t=Math.max(0,Math.min(script.duration,time));const p=sample(script.character.path,t,'p'),prev=sample(script.character.path,Math.max(0,t-.025),'p'),next=sample(script.character.path,Math.min(script.duration,t+.025),'p');const speed=Math.hypot(next[0]-prev[0],next[2]-prev[2])/.05,walk=clamp(speed/.55);const react=ease((t-script.character.reaction.start)/.8),yawWalk=Math.atan2(1, -4.1);const toClock=Math.atan2(-p[0],-10-p[2]);dog.root.position.set(p[0],height(p[0],p[2])+.08,p[2]);dog.root.rotation.y=THREE.MathUtils.lerp(walk>.01?Math.atan2(next[0]-prev[0],next[2]-prev[2]):yawWalk,toClock,react);const phase=(t-5)*8;const sw=Math.sin(phase);dog.legs[0].rotation.x=.63*sw*walk;dog.legs[1].rotation.x=-.63*sw*walk;dog.arms[-1].rotation.x=-.5*sw*walk;dog.arms[1].rotation.x=.5*sw*walk;dog.body.position.y=.05*Math.abs(Math.cos(phase))*walk+.012*Math.sin(t*3);dog.head.rotation.x=-.36*react;dog.head.rotation.z=.12*Math.sin(react*Math.PI*.5);for(const [i,e] of dog.ears.entries())e.rotation.x=.15*Math.sin(phase+i)*walk-.23*react;const blink=t%4.7;for(const e of dog.eyes)e.scale.y=blink<.13?Math.max(.08,Math.abs(blink-.065)/.065):1+.13*react;const d=script.character.dialogue,opening=t>=d.start&&t<=d.end&&d.visemes.length?sample(d.visemes,t,'open'):0;speakingMouth.scale.set(1+.4*opening,.25+opening*1.1,.25);hand.rotation.z=-Math.PI*.35-Math.PI/30*ease((t-script.clock.tickAt)/.45);
 const shot=script.shots.find(s=>t>=s.start&&t<s.end)||script.shots.at(-1),u=ease((t-shot.start)/(shot.end-shot.start));camera.position.fromArray(mix(shot.from,shot.to,u));camera.lookAt(new THREE.Vector3(...mix(shot.lookFrom,shot.lookTo,u)));camera.fov=shot.fov;camera.updateProjectionMatrix();
-const night=(override||script.environment)==='night';scene.background=new THREE.Color(night?0x263853:0xaecfdf);scene.fog.color.set(night?0x35475d:0xb9d1ca);hemi.intensity=night?.58:1.23;sun.intensity=night?.28:3.0;sun.color.set(night?0x9bbce8:0xffe0b3);fill.intensity=night?.28:.45;for(const l of lights)l.intensity=night?22:0;const day={phase:night?'Night':'Afternoon',season:'Spring',weather:'Clear'};updateArt(t,day,false);bakery.update(t,day,false);for(const o of scene.children){if(o.userData.room)for(const m of o.userData.room.exterior)if(m.emissive?.getHex())m.emissiveIntensity=night?.9:0}
+const night=(override||script.environment)==='night';scene.background=new THREE.Color(night?0x263853:0xaecfdf);scene.fog.color.set(night?0x35475d:0xb9d1ca);hemi.intensity=night?.58:1.23;sun.intensity=night?.28:3.0;sun.color.set(night?0x9bbce8:0xffe0b3);fill.intensity=night?.28:.45;for(const l of lights)l.intensity=night?22:0;const day={phase:night?'Night':'Afternoon',season:'Spring',weather:'Clear'};updateArt(t,day,false);for(const o of scene.children){if(o.userData.room)for(const m of o.userData.room.exterior)if(m.emissive?.getHex())m.emissiveIntensity=night?.9:0}
 renderer.render(scene,camera);document.querySelector('#scrub').value=t;document.querySelector('#time').textContent=t.toFixed(2);return {t,shot:script.shots.indexOf(shot),clock:hand.rotation.z,position:p,night}}
 function resize(w=innerWidth,h=innerHeight){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 window.STUDIO={setScene(s){script=s;document.querySelector('#scrub').max=s.duration;return frame(0)},frame,resize,light(v){override=v;return frame(t)},info:()=>({world:world.id,objects:world.objects.length,scene:script.id})};

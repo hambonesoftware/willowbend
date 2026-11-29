@@ -5,16 +5,16 @@ export const tileSize = 32;
 const entries = [];
 function add(id, kind, x, z, w, d, h, detail='blockout', extra={}) {
   const y=height(x,z);
-  entries.push({id,kind,asset:id+(detail==='hero'&&['clocktower','merchant','cottage'].includes(kind)?'@prototype-2':'@prototype-1'),position:[x,y,z],ownerTile:[Math.floor(x/tileSize),Math.floor(z/tileSize)],bounds:{min:[x-w/2,y,z-d/2],max:[x+w/2,y+h,z+d/2]},size:[w,h,d],detail,...extra});
+  entries.push({id,kind,asset:id+(kind==='elder-tree'?'@prototype-1':'@prototype-3'),position:[x,y,z],ownerTile:[Math.floor(x/tileSize),Math.floor(z/tileSize)],bounds:{min:[x-w/2,y,z-d/2],max:[x+w/2,y+h,z+d/2]},size:[w,h,d],detail,...extra});
 }
 for (const home of villageHomes) add(home.id+'-cottage','cottage',...home.site,8,8,8,'hero',{home});
 add('bruno-cottage','cottage',-17,-13,7,7,8);
 add('player-cottage','cottage',6,28,7,7,8);
-add('bakery','bakery',7,8.5,12,12,8,'hero');
+add('bakery','bakery',7,8.5,14,14,8,'hero');
 add('clocktower','clocktower',0,-10,5.9,5.9,14.4,'hero',{anchors:{face:[0,9,-7.2]}});
 add('post-office','merchant',-8,6,6.3,5.8,8.7,'hero',{color:0x91a8a2,label:'POST'});
 add('merchant-house','merchant',9,-5,6.3,5.8,8.7,'hero',{color:0xcfab85,label:'GENERAL STORE'});
-add('well','well',0,0,2,2,3,'hero');
+add('well','well',0,0,3,3,4,'hero');
 add('market','market',-5,23,8,5,4);
 add('farm-barn','barn',-21,21,9,7,5);
 add('orchard','orchard',SITES.orchard.x,SITES.orchard.z,12,12,4);
@@ -33,7 +33,7 @@ add('forgotten-cottage','cottage',-27,-12,6,6,6);
 add('woodland-shelter','shelter',-6,-48,5,4,4);
 add('boathouse','shelter',-24,42,5,5,4);
 add('railway-station','station',14,36,12,6,6);
-export const world={id:'willowbend-valley',revision:'prototype-2',sourceRevision,tileSize,roads:PATHS,river:RIVER,pond:POND,objects:entries};
+export const world={id:'willowbend-valley',revision:'prototype-3',sourceRevision,tileSize,roads:PATHS,river:RIVER,pond:POND,objects:entries};
 export function query({id,text,bounds}={}){
   return entries.filter(o=>(!id||o.id===id)&&(!text||(o.id+' '+o.kind).includes(text.toLowerCase()))&&(!bounds||[0,1,2].every(i=>o.bounds.max[i]>=bounds.min[i]&&o.bounds.min[i]<=bounds.max[i])));
 }

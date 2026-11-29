@@ -9,7 +9,7 @@ function surface(w,d,rise,ridge=0){
  const half=w/2,run=d/2;
  return (x,z)=>{const u=x<ridge?(ridge-x)/(half+ridge):(x-ridge)/(half-ridge);return rise*Math.pow(Math.max(0,1-u),1.34)+.18*u*u+.08*Math.pow(z/run,2)*Math.sin(Math.PI*Math.min(1,u));};
 }
-function roofShell(g,{w,d,eave,rise,ridge=0,color,bodyW,bodyD,wall=cream}){
+export function roofShell(g,{w,d,eave,rise,ridge=0,color,bodyW,bodyD,wall=cream}){
  const y=surface(w,d,rise,ridge), group=new THREE.Group();group.name='fitted-curved-roof';g.add(group);
  const nx=40,nz=18,pts=[],indices=[];
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=-w/2+w*i/nx,z=-d/2+d*j/nz;pts.push(x,eave+y(x,z),z)}
@@ -21,6 +21,8 @@ function roofShell(g,{w,d,eave,rise,ridge=0,color,bodyW,bodyD,wall=cream}){
  for(const sx of [-1,1])for(let i=0;i<14;i++){const a=ridge+sx*(w/2-sx*ridge)*i/14,b=ridge+sx*(w/2-sx*ridge)*(i+1)/14;beam(group,[a,eave+y(a,side*d/2)-.05,side*d/2],[b,eave+y(b,side*d/2)-.05,side*d/2],.15,oak)}
  }
  // Tile matrices follow the exact local surface tangent; staggered courses overlap.
+ // Close the eave-side gap against the same sampled roof surface.
+ for(const side of [-1,1]){const positions=[],indices=[];for(let j=0;j<=18;j++){const z=-bodyD/2+bodyD*j/18,x=side*bodyW/2;positions.push(x,eave-.08,z,x,eave+y(x,z)-.025,z);if(j<18){const k=2*j;indices.push(k,k+2,k+1,k+1,k+2,k+3)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();const m=new THREE.Mesh(geo,wall.clone());m.material.side=THREE.DoubleSide;m.castShadow=m.receiveShadow=true;g.add(m)}
  const colors=[.78,.87,.95,1,1.07,1.13].map(n=>new THREE.Color(color).multiplyScalar(n));
  const tileGeo=box(1,1,1,0xffffff,0,.045).geometry;
  const rows=16,cols=Math.ceil(d/.34),tiles=new THREE.InstancedMesh(tileGeo,new THREE.MeshStandardMaterial({roughness:.93,vertexColors:false}),2*rows*cols);const obj=new THREE.Object3D(),basis=new THREE.Matrix4();let count=0;
@@ -59,12 +61,12 @@ function facade(g,{w,d,y,h,wall,door=false,shop=false,accent,back=false,side=fal
  if(!door){for(const edge of [-1,1])beam(face,[edge*(width/2-.10),y+.14,.07],[edge*width*.36,y+.68,.07],.09,oak)}
  if(shop&&!back&&!side){const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*.73,.48),new THREE.MeshBasicMaterial({map:textTex(style,{size:62,color:'#f7e8c7'}),transparent:true}));put(face,box(width*.78,.61,.14,oak,0,.05),0,y+h-.28,.23);put(face,sign,0,y+h-.28,.313);const cloth=mat(0xa57862,'cloth');const aw=put(face,box(width*.83,.075,.95,cloth,0,.025),0,y+2.40,.62);aw.rotation.x=.22;for(let i=0;i<9;i++)put(face,box(width*.083,.21,.055,i%2?cloth:cream,0,.025),-width*.37+i*width*.092,y+2.24,1.07)}
 }
-export function storyHouse(o,{merchant=false}={}){
+export function storyHouse(o,{merchant=false,width,depth,stories,roofColor,roofRise,roofRidge}={}){
  const h=o.home||{},g=new THREE.Group();g.name=o.id;
- const w=merchant?4.85:4.4+(h.w||3)*.22,d=merchant?4.35:3.95,floors=merchant?2:1,level=merchant?2.95:2.85,base=.48,eave=base+floors*level,upperW=w+(merchant?.26:0),upperD=d+(merchant?.20:0),wall=mat(o.color||h.wall||0xe4d2b5,'plaster'),accent=mat(h.door||0x73948c,'wood'),roof=h.roof||0x906b61;
+ const w=width??(merchant?4.85:4.4+(h.w||3)*.22),d=depth??(merchant?4.35:3.95),floors=stories??(merchant?2:1),level=merchant?2.95:2.85,base=.48,eave=base+floors*level,upperW=w+(merchant?.26:0),upperD=d+(merchant?.20:0),wall=mat(o.color||h.wall||0xe4d2b5,'plaster'),accent=mat(h.door||0x73948c,'wood'),roof=roofColor??h.roof??0x906b61;
  masonryBase(g,w+.2,d+.2,base);
  for(let i=0;i<floors;i++){const fw=i?upperW:w,fd=i?upperD:d;for(const facing of [{},{back:true},{side:1},{side:-1}])facade(g,{w:fw,d:fd,y:base+i*level,h:level,wall:i?cream:wall,accent,door:i===0,shop:merchant&&i===0&&!facing.back&&!facing.side,style:o.label||'SHOP',...facing});if(i)put(g,box(fw+.18,.23,fd+.18,oak,0,.04),0,base+i*level,0)}
- roofShell(g,{w:upperW+.9,d:upperD+.88,eave,rise:merchant?2.0:2.25,ridge:merchant?.25:-.18,color:roof,bodyW:upperW,bodyD:upperD,wall});
+ roofShell(g,{w:upperW+.9,d:upperD+.88,eave,rise:roofRise??(merchant?2.0:2.25),ridge:roofRidge??(merchant?.25:-.18),color:roof,bodyW:upperW,bodyD:upperD,wall});
  for(const side of [-1,1]){const end=new THREE.Group();end.position.z=side*(upperD/2+.105);end.rotation.y=side===1?0:Math.PI;g.add(end);opening(end,0,eave+.24,0,.68,.92,'window',accent);beam(end,[-upperW*.43,eave+.03,.05],[0,eave+1.65,.05],.11,oak);beam(end,[0,eave+1.65,.05],[upperW*.43,eave+.03,.05],.11,oak)}
  const chimneyX=w*.28,chimneyZ=-d*.22;put(g,box(.65,2.15,.64,mat(0xaa806a,'masonry'),0,.06),chimneyX,eave+1.2,chimneyZ);put(g,box(.85,.20,.83,stone,0,.04),chimneyX,eave+2.31,chimneyZ);put(g,box(.47,.03,.45,dark,0),chimneyX,eave+2.425,chimneyZ);
  for(let i=0;i<3;i++)put(g,box(1.52,.15,.42,stone,0,.035),merchant?-w*.30:0,.075+i*.15,d/2+.66-i*.18);
@@ -94,4 +96,85 @@ export function streetDress(scene,world,height){
  for(const [x,z,angle,len] of [[-10,-4,.1,3.1],[10,0,.7,3.7],[-12,8,.2,2.5],[12,-10,0,2.6]]){const g=new THREE.Group();g.position.set(x,height(x,z),z);g.rotation.y=angle;for(let i=0;i<Math.floor(len/.42);i++){put(g,box(.40,.34,.52,stone,0,.055),-len/2+.22+i*.42,.17,0);const b=ball(.30,i%2?leaf:hedge,0,12,10);b.scale.set(1,1.3,1);put(g,b,-len/2+.22+i*.42,.51,0)}scene.add(g)}
  // Curving strings of pennants are set dressing rather than geometry floating without supports.
  for(const [a,b] of [[[-6,5.2,-3],[5,5.0,-3]],[[-6,4.5,4.7],[5,4.5,4.7]]]){const pts=[];for(let i=0;i<=24;i++){const u=i/24;pts.push(new THREE.Vector3(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u-.65*Math.sin(Math.PI*u),a[2]+(b[2]-a[2])*u))}const c=new THREE.CatmullRomCurve3(pts),rope=new THREE.Mesh(new THREE.TubeGeometry(c,24,.018,6,false),oak);scene.add(rope);for(const p of [a,b]){const post=cyl(.055,.085,p[1],oak,0,10);put(scene,post,p[0],p[1]/2,p[2])}for(let i=1;i<12;i++){const p=c.getPoint(i/12),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute([-.18,0,0,.18,0,0,0,-.36,.02],3));geo.computeVertexNormals();const m=mat([0xb87a64,0xe1bc74,0x829d91,0x9b829a][i%4],'cloth').clone();m.side=THREE.DoubleSide;const flag=new THREE.Mesh(geo,m);flag.position.copy(p);scene.add(flag)}}
+}
+
+// New bakery is purpose-built for the film, not an adaptation of the game mesh.
+export function storyBakery(o){
+ const g=storyHouse({...o,color:0xe1b994,label:'PIP & CLOVER',home:{door:0x779386}},{merchant:true,width:6.15,depth:4.6,stories:1,roofColor:0x9e6558,roofRise:2.65,roofRidge:-.42});
+ const brick=mat(0xb48569,'masonry'),cloth=mat(0xa97662,'cloth');
+ // The oven house is an independent attached volume with its own closed roof.
+ const annex=new THREE.Group();annex.position.set(3.9,0,-.55);g.add(annex);
+ const w=2.2,d=3.45,eave=2.48;masonryBase(annex,w+.12,d+.12,.38);
+ put(annex,box(w,2.1,d,brick,0,.08),0,1.43,0);
+ roofShell(annex,{w:2.75,d:4,eave,rise:1.28,ridge:.1,color:0x8c766b,bodyW:w,bodyD:d,wall:brick});
+ opening(annex,0,.55,d/2+.02,.78,1.25,'window',trim);
+ const chimney=new THREE.Group();chimney.position.set(.35,0,-.65);annex.add(chimney);
+ put(chimney,box(.84,3.4,.80,brick,0,.06),0,2.8,0);
+ for(let r=0;r<9;r++){const y=1.3+r*.34;for(let i=0;i<2;i++)put(chimney,box(.39,.29,.08,mat((r+i)%2?0xb38a73:0xc09b80,'masonry'),0,.015),-.205+i*.41,y,.42)}
+ put(chimney,box(1.02,.24,.99,stone,0,.05),0,4.57,0);
+ put(chimney,box(.54,.035,.53,dark,0),0,4.70,0);
+ // Outdoor bread display and working courtyard, all anchored to the storefront.
+ const display=new THREE.Group();display.position.set(1.12,0,3.22);g.add(display);
+ for(const x of [-.85,.85])for(const z of [-.3,.3])put(display,box(.12,.87,.12,oak,0,.025),x,.435,z);
+ put(display,box(2.15,.13,.86,trim,0,.035),0,.93,0);
+ for(let i=0;i<7;i++){const loaf=ball(.20,mat(i%2?0xc58b4c:0xe0b275,'wood'),0,18,12);loaf.scale.set(1.1,.64,.76);put(display,loaf,-.84+i*.28,1.10,.05);for(let k=0;k<2;k++){const score=put(display,box(.026,.026,.12,mat(0xf0cf91),0,.01),-.89+i*.28+k*.09,1.215,.05);score.rotation.y=.38}}
+ const barrel=cyl(.35,.29,.65,trim,0,20);put(g,barrel,-2.6,.325,3.0);for(const y of [.13,.48]){const band=torus(.335,.035,dark,0);band.rotation.x=Math.PI/2;put(g,band,-2.6,y,3.0)}
+ const sign=new THREE.Group();sign.position.set(-3.2,2.58,2.57);g.add(sign);beam(sign,[0,0,0],[0,0,.85],.07,oak);beam(sign,[0,-.34,.03],[0,0,.80],.045,oak);put(sign,box(.13,.75,.63,oak,0,.05),0,-.38,.76);const bread=ball(.19,mat(0xe3b477),0,16,12);bread.scale.set(.32,1,1.35);put(sign,bread,.09,-.38,.76);
+ // Courtyard bench and flour crates.
+ for(let i=0;i<2;i++){const crate=new THREE.Group();crate.position.set(-2.7-i*.53,.22,3.64);g.add(crate);put(crate,box(.48,.44,.52,trim,0,.025),0,0,0);for(const z of [-.28,.28]){put(crate,box(.48,.08,.045,oak,0),0,-.15,z);put(crate,box(.48,.08,.045,oak,0),0,.15,z)}}
+ return g;
+}
+export function storyWell(o){
+ const g=new THREE.Group();g.name=o.id;g.position.set(...o.position);
+ const r=.84;
+ for(let row=0;row<4;row++)for(let i=0;i<16;i++){const a=(i+(row%2)*.5)*Math.PI/8,m=box(.31,.21,.25,mat([0xa69e8c,0xb9ae98,0x938b79][(i+row)%3],'masonry'),0,.035);m.rotation.y=-a+Math.PI/2;put(g,m,Math.cos(a)*r,.13+row*.22,Math.sin(a)*r)}
+ const rim=torus(r,.13,stone,0);rim.rotation.x=Math.PI/2;put(g,rim,0,.91,0);
+ const water=new THREE.Mesh(new THREE.CircleGeometry(.70,48),new THREE.MeshStandardMaterial({color:0x486b70,metalness:.15,roughness:.27,side:THREE.DoubleSide}));water.rotation.x=-Math.PI/2;put(g,water,0,.39,0);
+ for(const x of [-.85,.85]){put(g,box(.17,1.88,.19,oak,0,.025),x,1.84,0);beam(g,[x,1.92,0],[x*.38,2.69,0],.105,trim)}
+ roofShell(g,{w:2.25,d:1.80,eave:2.70,rise:.87,ridge:.06,color:0x926b59,bodyW:1.7,bodyD:1.5,wall:oak});
+ const axle=cyl(.065,.065,2.1,oak,0,16);axle.rotation.z=Math.PI/2;put(g,axle,0,2.05,0);
+ const spool=cyl(.19,.19,.43,trim,0,24);spool.rotation.z=Math.PI/2;put(g,spool,0,2.05,0);
+ const rope=mat(0xc0a17a,'cloth');put(g,cyl(.022,.022,.83,rope,0,8),0,1.58,.14);
+ put(g,cyl(.18,.14,.28,trim,0,20),0,1.03,.14);for(const y of [.93,1.13]){const band=torus(.17,.025,dark,0);band.rotation.x=Math.PI/2;put(g,band,0,y,.14)}
+ return g;
+}
+export function storyBridge(o){
+ const g=new THREE.Group();g.name=o.id;g.position.set(...o.position);
+ const L=o.size[0],D=3.45,n=48,deck=x=>.15+.95*Math.cos(Math.PI*x/L);
+ // One continuous stone deck over five masonry arches; visible voussoirs.
+ for(let i=0;i<n;i++){const x=-L/2+(i+.5)*L/n;put(g,box(L/n+.016,.23,D,stone,0,.025),x,deck(x)-.10,0)}
+ for(const z of [-D/2,D/2]){for(let i=0;i<n;i++){const x=-L/2+(i+.5)*L/n;put(g,box(L/n+.016,.29,.35,stone,0,.035),x,deck(x)+.15,z);if(i%3===0)put(g,box(.24,.66,.33,stone,0,.035),x,deck(x)+.48,z)}
+ for(let i=0;i<n;i++){const x=-L/2+(i+.5)*L/n;put(g,box(L/n+.018,.12,.43,trim,0,.025),x,deck(x)+.82,z)}
+ for(let span=0;span<5;span++){const c=-L/2+L*(span+.5)/5,rad=L/10-.23,cy=-.56;for(let i=0;i<13;i++){const angle=Math.PI*(i+.5)/13,m=box(rad*Math.PI/13*.96,.38,.46,stone,0,.03);m.rotation.z=angle-Math.PI/2;put(g,m,c+Math.cos(angle)*rad,cy+Math.sin(angle)*rad,z)}}}
+ for(let i=0;i<=5;i++){const x=-L/2+i*L/5;put(g,box(.59,1.95,D,stone,0,.07),x,-.88,0)}
+ return g;
+}
+export function storyWatchtower(o){
+ const g=new THREE.Group();g.name=o.id;g.position.set(...o.position);
+ const radius=2.0;
+ for(let r=0;r<24;r++){const n=24,rr=radius-.018*r;for(let i=0;i<n;i++){const a=(i+(r%2)*.5)*Math.PI*2/n;if(r>4&&r<9&&i===5)continue;const block=box(2*Math.PI*rr/n*.98,.30,.32,mat([0x9b9785,0xb7ac92,0xaca38d][(i+r)%3],'masonry'),0,.035);block.rotation.y=-a+Math.PI/2;put(g,block,Math.cos(a)*rr,.16+r*.30,Math.sin(a)*rr)}}
+ put(g,cyl(2.1,1.8,.28,stone,0,32),0,7.35,0);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;put(g,box(.38,.72,.38,stone,0,.035),Math.cos(a)*1.86,7.80,Math.sin(a)*1.86)}
+ const lantern=new THREE.Group();lantern.position.y=7.55;g.add(lantern);for(const x of [-.65,.65])for(const z of [-.65,.65])put(lantern,box(.13,1.75,.13,oak,0,.02),x,.875,z);
+ const gl=mat(0xd0a45a,'glass');put(lantern,cyl(.42,.42,1.25,gl,0,24),0,.8,0);
+ roofShell(lantern,{w:2.0,d:2.0,eave:1.75,rise:1.55,color:0x7e7366,bodyW:1.5,bodyD:1.5,wall:oak});
+ return g;
+}
+export function storyCave(o){
+ const g=new THREE.Group();g.name=o.id;g.position.set(...o.position);g.rotation.y=Math.atan2(-o.position[0],-o.position[2]);
+ const r=1.6;
+ for(let i=0;i<13;i++){const a=Math.PI*i/12,m=box(.53,.64,.83,mat(i%2?0x999584:0x817f70,'masonry'),0,.07);m.rotation.z=a-Math.PI/2;put(g,m,Math.cos(a)*r,.42+Math.sin(a)*r,.45)}
+ for(const x of [-2.2,2.2])for(let j=0;j<3;j++)put(g,box(.95,.73,1.6,stone,0,.13),x,.36+j*.68,.1);
+ const shadow=archPanel(2.45,2.20,.10,dark);put(g,shadow,0,.08,.04);
+ for(let i=0;i<11;i++){const rock=ball(.75+artNoise(i+40)*.5,mat(0x858678,'masonry'),0,12,10);rock.scale.set(1.3,.75,1);put(g,rock,-3+i*.59,2.2+Math.sin(i*Math.PI/10)*1.3,-.38)}
+ return g;
+}
+export function storyBlockout(o){
+ const g=new THREE.Group();g.name=o.id;g.position.set(...o.position);g.rotation.y=Math.atan2(-o.position[0],-o.position[2]);const [W,H,D]=o.size,w=W*.78,d=D*.78,h=H*.58,rise=H*.31,wall=mat(0xb4a890,'plaster');
+ put(g,box(w,h,d,wall,0,.07),0,h/2,0);
+ const profile=new THREE.Shape();profile.moveTo(-w/2,0);for(let i=0;i<=20;i++){const x=-w/2+w*i/20;profile.lineTo(x,rise*Math.pow(Math.max(0,1-Math.abs(x)/(w/2)),1.28))}profile.lineTo(w/2,0);profile.closePath();
+ put(g,new THREE.Mesh(new THREE.ExtrudeGeometry(profile,{depth:d,bevelEnabled:false}),wall),0,h,-d/2);
+ const rw=w+.5,rd=d+.5,Y=x=>rise*Math.pow(Math.max(0,1-Math.abs(x)/(rw/2)),1.28)+.05,positions=[],indices=[];
+ for(let j=0;j<2;j++)for(let i=0;i<=20;i++){const x=-rw/2+rw*i/20;positions.push(x,h+Y(x),(j-.5)*rd)}for(let i=0;i<20;i++)indices.push(i,i+21,i+1,i+1,i+21,i+22);
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();const material=mat(0x8f7867,'roof').clone();material.side=THREE.DoubleSide;const roof=new THREE.Mesh(geo,material);roof.castShadow=roof.receiveShadow=true;g.add(roof);return g;
 }
