@@ -1,10 +1,53 @@
 import { villagerRoutine } from '../src/villager-routines.js';
+import { buildingHit, clearCamera, easeCamera } from '../src/camera-clearance.js';
+import { bakerPath } from '../src/bakery-paths.js';
+import { addBoxSolid, addSolid, walkable } from '../src/layout.js';
 import { bakeryRoutine, bakeryStations } from '../src/bakery-routines.js';
 import assert from 'node:assert/strict';
 import { advanceDay, calendar, chapter, createLife, DAY_SECONDS, friendship, letters, remember } from '../src/life.js';
 import { raceCourse, scheduledSpot, timingHit } from '../src/activities.js';
 import { availableArc } from '../src/villager-stories.js';
 import { complete, contribute, loadProgress, saveProgress } from '../src/rebuild.js';
+
+const cameraPivot = { x: 0, y: 1.3, z: 0 }, cameraDesired = { x: 0, y: 4, z: 8 };
+const cameraBuilding = { x: 0, y: 0, z: 4, yaw: .2, w: 1.5, d: 1.5, h: 4 };
+assert.deepEqual(clearCamera(cameraPivot, cameraDesired, []), cameraDesired, 'open camera views stay unchanged');
+assert.ok(buildingHit(cameraPivot, cameraDesired, cameraBuilding) < 1, 'the bakery-sized envelope blocks the camera');
+const cameraSafe = clearCamera(cameraPivot, cameraDesired, [cameraBuilding]);
+assert.equal(buildingHit(cameraPivot, cameraSafe, cameraBuilding), 1, 'the camera finds an open angle around the building');
+assert.equal(cameraSafe.y, cameraDesired.y, 'an available side view preserves camera height');
+let easedAngle = 0;
+let easedPosition;
+for (let frame = 0; frame < 30; frame++) {
+  const eased = easeCamera(cameraPivot, cameraDesired, [cameraBuilding], easedAngle, 1 / 30);
+  assert.ok(Math.abs(eased.angle - easedAngle) < .65, 'camera clearance eases its turn');
+  assert.equal(buildingHit(cameraPivot, eased.position, cameraBuilding), 1, 'camera remains clear while easing');
+  easedAngle = eased.angle;
+  easedPosition = eased.position;
+}
+assert.notEqual(easedAngle, 0, 'camera moves to a clear side view');
+assert.equal(easedPosition.y, cameraDesired.y, 'camera regains its full height after clearing the obstruction');
+assert.ok(Math.abs(Math.hypot(easedPosition.x, easedPosition.z) - 8) < .001, 'camera regains its full boom length');
+const angledWall = addBoxSolid(0, 0, .06, 2, Math.PI / 4);
+const besideWall = { x: -.36, z: .36 };
+assert.ok(walkable(besideWall.x, besideWall.z, .42));
+const firstStep = bakerPath(besideWall, [0, 3.2]);
+assert.ok(walkable(...firstStep, .44), 'a villager beside an angled house starts on a reachable path cell');
+angledWall.enabled = () => false;
+const cart = addSolid(.4, 1.036, .65);
+const passingCart = { x: 0, z: 0 };
+bakerPath(passingCart, [1.6, 0]);
+assert.ok(passingCart.bakeryJourney.points.length > 0, 'a route around the cart exists');
+let previous = [passingCart.x, passingCart.z];
+for (const point of passingCart.bakeryJourney.points) {
+  const distance = Math.hypot(point[0] - previous[0], point[1] - previous[1]);
+  for (let i = 0; i <= Math.ceil(distance / .02); i++) {
+    const t = i / Math.max(1, Math.ceil(distance / .02));
+    assert.ok(walkable(previous[0] + (point[0] - previous[0]) * t, previous[1] + (point[1] - previous[1]) * t, .42), 'every step clears the cart between waypoints');
+  }
+  previous = point;
+}
+cart.enabled = () => false;
 
 const life = createLife();
 assert.match(chapter(life, () => false)[0], /^I ·/);
@@ -68,7 +111,9 @@ for (const [name, station] of Object.entries(bakeryStations)) {
   assert.equal(bakeryRoutine(villager, { phase: 'Morning' }, true, false, true), null);
   assert.equal(bakeryRoutine(villager, { phase: 'Morning' }, true, true, false), null);
   assert.equal(bakeryRoutine(villager, { phase: 'Evening' }, true, false, false), null);
-  assert.deepEqual(scheduledSpot(villager, 'Night', true, false), villager.home);
+  const night = scheduledSpot(villager, 'Night', true, false);
+  if (name === 'Pip') assert.ok(Math.abs(Math.hypot(night[0] - 13, night[1] - 15) - .35) < .001, 'Pip returns inside the resized cottage');
+  else assert.deepEqual(night, villager.home);
 }
 
 for (const name of ['Mabel', 'Bruno', 'Dot', 'Biscuit', 'Fennel', 'Hazel', 'Reed']) {

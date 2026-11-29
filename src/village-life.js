@@ -399,6 +399,7 @@ export function villageLife(progress, view) {
 
   function action(near) {
     const at = (spot, label, run) => ({ spot, label, run });
+    if (life.arrival && view.inside?.() === 'Your cottage') return at(view.position(), 'Home', () => book(true));
     if (task && task.kind !== 'Race' && near(...task.spot)) return at(task.spot, task.kind === 'Bake' ? 'Check pastry' : 'Reel in', finishTiming);
     if (life.arrival && near(...locations.home) && !near(...locations.garden)) return at(locations.home, 'Visit your cottage', () => book(true));
     if (near(...locations.plaza) && life.arrival) {

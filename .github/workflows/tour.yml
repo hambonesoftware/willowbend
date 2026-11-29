@@ -11,7 +11,7 @@ permissions:
 jobs:
   tour:
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -38,11 +38,27 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
       - run: npm run test:story
-      - run: npm run test:inventory
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
           name: willowbend-story
+          path: test-results/
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:inventory
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: willowbend-inventory
           path: test-results/
   bakery:
     runs-on: ubuntu-latest
@@ -78,3 +94,37 @@ jobs:
         with:
           name: willowbend-village-art
           path: test-results/
+  village-square:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:square
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: willowbend-village-square
+          path: test-results/square/
+  houses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:houses
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: willowbend-houses
+          path: test-results/houses/

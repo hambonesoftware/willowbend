@@ -1,5 +1,9 @@
 import { grainTexture, storyMaterial, updateArt } from './art-materials.js';
 import { villageScenery } from './village-scenery.js';
+import { squareGardens } from './square-gardens.js';
+import { villageHomes } from './village-homes.js';
+import { HOUSE_XZ, HOUSE_Y, houseWidth } from './house-size.js';
+import { rooms, roomFootprint, updateRooms } from './house-rooms.js';
 import { bakeryCourtyard } from './bakery-courtyard.js';
 // Builds the land, water, paths, sky and every piece of scenery, then bakes the static parts.
 import * as THREE from 'three';
@@ -218,23 +222,16 @@ export function buildWorld(scene) {
 
   // the village
   add(P.well(0, 0));
-  for (const [x, z, o] of [
-    [-10, -9, { wall: 0xfff0d2, roof: 0xe8604c, door: 0x4f9bd6 }],
-    [8, -14, { wall: 0xffe2c8, roof: 0x3fa7a0, door: 0xf2a541, w: 3.0 }],
-    [15, 3, { wall: 0xe9f3ff, roof: 0xf2b441, door: 0xe8604c }],
-    [11, 13, { wall: 0xfde8ef, roof: 0x8f7bd8, door: 0x6cc45e, w: 2.6 }],
-    [-11, 12, { wall: 0xfff0d2, roof: 0xe8604c, door: 0x3fa7a0, w: 2.6 }],
-    [-16, 3, { wall: 0xe8f6e4, roof: 0xf28b6a, door: 0x8f7bd8 }],
-  ]) {
+  for (const { site: [x, z], ...o } of villageHomes) {
     add(P.cottage(x, z, toPlaza(x, z), o));
     const ry = toPlaza(x, z), fx = Math.sin(ry), fz = Math.cos(ry);
     add(P.bush(x - fz * 2.4 + fx * 1.2, z + fx * 2.4 + fz * 1.2, 0.8, 0x58b05c, pick(PETALS)));
   }
-  W.homes = { cat: [-10, -9], bunny: [11, 13], bear: [-17, -13], duck: [15, 3], dog: [8, -14], frog: [-11, 12] };
+  W.homes = { cat: [-10, -9], bunny: [13, 15], bear: [-17, -13], duck: [15, 3], dog: [8, -14], frog: [-11, 12] };
   const [houseX, houseZ] = W.homes.bear;
   const houseFacing = toPlaza(houseX, houseZ);
   const frame = P.frame(houseX, houseZ, houseFacing);
-  const house = P.cottage(houseX, houseZ, houseFacing, { wall: 0xffe2c8, roof: 0xd7754f, door: 0x3fa7a0 });
+  const house = P.cottage(houseX, houseZ, houseFacing, { wall: 0xffe2c8, roof: 0xd7754f, door: 0x3fa7a0, style: 'carpenter', name: 'Bruno' });
   const frameScenery = bake(frame);
   const houseScenery = bake(house);
   scene.add(frameScenery, houseScenery);
@@ -255,7 +252,7 @@ export function buildWorld(scene) {
   scene.add(bench, benchSign);
   add(P.noticeBoard(-4.4, 9, P.facing(-4.4, 9, 0, 9)));
   for (const a of [0.785, 2.356, 3.927, 5.498]) {
-    const [x, z] = a === .785 ? [4.2, 8.1] : [Math.cos(a) * 7.4, Math.sin(a) * 7.4];
+    const [x, z] = a === .785 ? [4.2, 8.1] : a === 3.927 ? [-4.8, -6.3] : [Math.cos(a) * 7.4, Math.sin(a) * 7.4];
     add(P.lamp(x, z));
   }
   add(P.bench(3.9, -3.9, toPlaza(3.9, -3.9)));
@@ -330,11 +327,10 @@ export function buildWorld(scene) {
       if (!builds.has(name)) {
         const [x, z] = plotProject(progress, name).site;
         const [wall, roof] = palette[name];
-        const frame = bake(P.frame(x, z, 0, 'FOUNDATION', false));
-        const finished = bake(P.cottage(x, z, 0, { wall, roof, door: 0xa25746, solid: false }));
+        const frame = bake(P.frame(x, z, 0, 'FOUNDATION', true));
+        const finished = bake(P.cottage(x, z, 0, { wall, roof, door: 0xa25746, name: neighborhood[name].title }));
         const sign = P.signboard(neighborhood[name].title.toUpperCase(), 0, x - 1.9, z + 1.5);
         scene.add(frame, finished, sign);
-        addSolid(x, z, 1.9);
         builds.set(name, { frame, finished });
       }
       const { frame, finished } = builds.get(name);
@@ -387,11 +383,12 @@ export function buildWorld(scene) {
     const h = height(x, z);
     return h > WATER + 0.35 && h < 9 && ringDist(x, z) < LIMIT + 6 && pathDist(x, z) > pad &&
       Math.hypot(x, z) > 9 && !plots.some(([px, pz]) => Math.hypot(x - px, z - pz) < 4) && !hitSolid(x, z, r) && !onBridge(x, z) &&
+      !deposits.some(node => Math.hypot(x - node.x, z - node.z) < 2.2 + r) &&
       !(Math.abs(x - F.x) < F.w / 2 + 1.5 && Math.abs(z - F.z) < F.d / 2 + 1.5) &&
       Math.hypot(x - G.x, z - G.z) > 9.5;
   };
   const inWoods = (x, z) => z < -30 && x < 24 && x > -62;
-  const sample = (n, fn) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = Math.sqrt(rng()) * (LIMIT + 14); fn(RING.x + Math.cos(a) * r, RING.z + Math.sin(a) * r); } };
+  const sample = (n, fn) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = Math.sqrt(rng()) * (LIMIT + 14), x = RING.x + Math.cos(a) * r, z = RING.z + Math.sin(a) * r; if (!roomFootprint(x, z)) fn(x, z); } };
 
   sample(5200, (x, z) => {
     const woods = inWoods(x, z), high = x < -54, meadow = x > 38, village = Math.hypot(x, z) < 26;
@@ -489,6 +486,18 @@ export function buildWorld(scene) {
   baked.traverse(o => { if (o.userData.flag) W.flag = o; });
 
   const villageDetails = villageScenery(scene);
+  const gardens = squareGardens(scene);
+  W.district = gardens.report;
+  const cameraEnvelope = (x, z, yaw, w, d, eave, top, roofMargin = .85) => {
+    const y = groundAt(x, z);
+    return [{ x, y, z, yaw, w: w / 2 + .05, d: d / 2 + .05, h: eave },
+      { x, y: y + eave, z, yaw, w: w / 2 + roofMargin, d: d / 2 + roofMargin, h: top - eave }];
+  };
+  W.cameraBuildings = [...villageHomes.flatMap(home => cameraEnvelope(...home.site, toPlaza(...home.site), houseWidth(home.w) * HOUSE_XZ, 2.4 * HOUSE_XZ, 2.18 * HOUSE_Y, 3.8 * HOUSE_Y)),
+    ...cameraEnvelope(7, 8.5, Math.PI, 3.8 * 1.3, 2.8 * 1.3, 2.7 * 1.3, 4.5 * 1.3, .95),
+    ...cameraEnvelope(-17, -13, toPlaza(-17, -13), houseWidth() * HOUSE_XZ, 2.4 * HOUSE_XZ, 2.18 * HOUSE_Y, 3.7 * HOUSE_Y),
+    // The courtyard tree shares Pip's narrow approach; avoid its crown as well as the roof.
+    { x: 11.7, y: groundAt(11.7, 8.7) + 1.7, z: 8.7, yaw: 0, w: 1.75, d: 1.6, h: 2.1 }];
   const bal = P.balloon();
   scene.add(bal);
   W.balloon = bal;
@@ -501,10 +510,17 @@ export function buildWorld(scene) {
   const seasonFog = new THREE.Color();
   const dayColors = { Spring: SKY.fog, Summer: 0xe8e9cd, Autumn: 0xf4debe, Winter: 0xd9e8f7 };
   let lighting = '';
+  let actors = { player: null, villagers: [] };
+  W.setActors = value => { actors = value; };
+  W.rooms = rooms;
+  W.inside = null;
+  W.clearBuildings = () => W.inside ? W.cameraBuildings.filter(building => Math.hypot(building.x - W.inside.x, building.z - W.inside.z) > .1) : W.cameraBuildings;
   W.update = (dt, t, cam, day, racePoint, festival, reducedMotion) => {
+    W.inside = updateRooms(dt, actors.player, actors.villagers, day);
     updateArt(t, day, reducedMotion);
     waterClock.value = reducedMotion ? 0 : t * .45;
     villageDetails.update(t, day, reducedMotion);
+    gardens.update(t, day, reducedMotion);
     courtyard.update(t, day, reducedMotion);
     villageLife.update(dt, racePoint, day);
     const state = day.phase + day.season + day.weather + festival;

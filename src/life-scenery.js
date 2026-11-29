@@ -1,22 +1,25 @@
 import * as THREE from 'three';
-import { addSolid, groundAt } from './layout.js';
+import { groundAt, height } from './layout.js';
+import { roomPoint } from './house-rooms.js';
 import { locations } from './life.js';
 import { at, bake, ball, box } from './gfx.js';
 import { cottage, flower, lamp } from './props.js';
 
 export function lifeScenery(scene) {
   const [x, z] = locations.home;
-  const home = bake(cottage(x + 3, z + 2, -2.2, { wall: 0xffdfb8, roof: 0x6ea98b, door: 0x9c5d45, solid: false }));
-  const flowerBox = flower(x + 1.6, z + 2, 0xe88492);
-  const porchLamp = lamp(x + 1.9, z + 2.1);
+  const home = bake(cottage(x + 3, z + 2, -2.2, { wall: 0xffdfb8, roof: 0x6ea98b, door: 0x9c5d45, name: 'Your cottage' }));
+  const flowerBox = flower(...roomPoint(home.userData.room, -1.25, 2.0), 0xe88492);
+  const porchLamp = lamp(...roomPoint(home.userData.room, 1.4, 1.5));
+  porchLamp.userData.solid.enabled = () => home.visible && porchLamp.visible;
   const mat = box(1, .07, .65, 0xbb795d, 0.01);
-  mat.position.set(x + 1, groundAt(x + 1, z + 1) + .06, z + 1);
+  const [mx, mz] = roomPoint(home.userData.room, 0, 1.5);
+  mat.position.set(mx, height(mx, mz) + .15, mz); mat.rotation.y = -2.2;
   const garden = new THREE.Group();
   garden.position.set(locations.garden[0], groundAt(...locations.garden), locations.garden[1]);
   const shoots = at(ball(.24, 0x72a34e, 0.02), 0, .23, 0);
   const fruit = at(ball(.13, 0xe56f55, 0.02), .15, .36, .11);
   garden.add(box(1.3, .18, .85, 0x875839, 0.02), shoots, fruit);
-  let seedling = null, homeSolid = false;
+  let seedling = null;
 
   const festival = new THREE.Group();
   const amber = new THREE.MeshBasicMaterial({ color: 0xffc66d });
@@ -60,10 +63,6 @@ export function lifeScenery(scene) {
 
   function sync(life) {
     home.visible = !!life.arrival;
-    if (home.visible && !homeSolid) {
-      addSolid(x + 3, z + 2, 1.55);
-      homeSolid = true;
-    }
     seedling = life.garden;
     flowerBox.visible = home.visible && life.home.decoration === 'Flower box';
     porchLamp.visible = home.visible && life.home.decoration === 'Lantern';

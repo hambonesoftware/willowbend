@@ -94,6 +94,7 @@ export function hipRoof(w, d, h, color, k = 1.06) {
 // world is built it is merged into one mesh per material per map cell. Cells keep frustum culling
 // useful. Anything with userData.keep (and its children) stays live for animation.
 export function bake(root, cell = 40) {
+  if (root.userData.keep) return root;
   root.updateMatrixWorld(true);
   const buckets = new Map(), v = new THREE.Vector3(), keep = [];
   const visit = o => {
